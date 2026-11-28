@@ -54,12 +54,26 @@ async def prochain_numero(client_id: str, nom: str, prefixe: str) -> str:
 
 
 # --- Utilisateur connecté et client actif ---------------------------------------------------------
-async def utilisateur_courant(authorization: str = Header(default="")) -> dict:
+async def _charger_utilisateur(authorization: str) -> dict:
     jeton = authorization[7:] if authorization.lower().startswith("bearer ") else ""
-    uid = lire_jeton(jeton) if jeton else None
-    u = await db.users.find_one({"id": uid, "actif": True}, SANS_ID) if uid else None
-    if not u:
+    lu = lire_jeton(jeton) if jeton else None
+    u = await db.users.find_one({"id": lu[0], "actif": True}, SANS_ID) if lu else None
+    # Une réinitialisation de mot de passe change `pv` : les anciennes sessions ne valent plus rien
+    if not u or u.get("pv", 0) != lu[1]:
         raise HTTPException(401, "Session absente ou expirée.")
+    return u
+
+
+async def utilisateur_sans_blocage(authorization: str = Header(default="")) -> dict:
+    """Utilisateur connecté, même s'il doit encore changer son mot de passe (écran de changement et profil seulement)."""
+    return await _charger_utilisateur(authorization)
+
+
+async def utilisateur_courant(authorization: str = Header(default="")) -> dict:
+    """Utilisateur connecté. Mot de passe temporaire pas encore changé : tout est refusé (403) sauf le changement lui-même."""
+    u = await _charger_utilisateur(authorization)
+    if u.get("doit_changer_mdp"):
+        raise HTTPException(403, "Changement de mot de passe obligatoire avant de continuer.")
     return u
 
 

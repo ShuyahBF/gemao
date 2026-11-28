@@ -23,6 +23,7 @@ export default function Connexion() {
     try {
       const r = await api("/auth/connexion", { methode: "POST", corps: { email, mot_de_passe: mdp } });
       session.definir(r.jeton);
+      if (r.utilisateur.doit_changer_mdp) { nav("/nouveau-mot-de-passe"); return; }
       nav(r.utilisateur.role === "super_admin" ? "/clients" : r.utilisateur.role === "demandeur" ? "/interventions" : "/");
     } catch (err) { setErreur(err.message); } finally { setAttente(false); }
   };

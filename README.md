@@ -11,6 +11,11 @@ signé par une **clé HMAC propre à chaque client**. FastAPI + MongoDB (Atlas) 
 - **Rôles** : `super_admin` (clients seulement, ou un client choisi via `X-Client-Id`), `admin`, `technicien`, `demandeur` (ne voit que ses demandes).
 - **Isolation** : chaque document porte `client_id` ; un utilisateur ne sort jamais de son client (testé).
 
+## Mot de passe perdu
+Un mot de passe n'est jamais récupérable (stocké haché, scrypt). Le super-administrateur (client choisi) ou l'administrateur du client ouvre « Utilisateurs » → « 🔑 Réinitialiser le mot de passe » :
+un mot de passe TEMPORAIRE est généré, affiché une seule fois avec un bouton Copier. La personne doit en choisir un nouveau à sa prochaine connexion, ses sessions ouvertes sont fermées,
+et l'action est tracée (qui, pour qui, quand ; jamais le mot de passe). Chacun peut aussi changer le sien (« 🔑 Mon mot de passe »).
+
 ## Multi-pays
 Chaque client appartient à UN pays (liste déroulante, catalogue dans `backend/pays.py`, 22 pays dont Burkina Faso, Côte d'Ivoire, Mali, Sénégal, Cameroun…) qui fixe :
 l'**indicatif** (numéros saisis en local ou en international, stockés au format international pour WhatsApp), la **devise** des coûts et le **fuseau horaire** des échéances préventives.

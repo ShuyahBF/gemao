@@ -13,6 +13,7 @@ import Utilisateurs from "./pages/Utilisateurs.jsx";
 import WhatsApp from "./pages/WhatsApp.jsx";
 import Clients from "./pages/Clients.jsx";
 import Parametres from "./pages/Parametres.jsx";
+import NouveauMotDePasse from "./pages/NouveauMotDePasse.jsx";
 import Version from "./components/Version.jsx";
 import { installerSecuriteEcran } from "./lib/securiteEcran.js";
 
@@ -41,6 +42,7 @@ function Cadre() {
   useEffect(() => {
     if (!session.jeton()) { nav("/connexion"); return; }
     api("/auth/moi").then(async (u) => {
+      if (u.doit_changer_mdp) { nav("/nouveau-mot-de-passe"); return; }   // mot de passe temporaire : changement obligatoire
       setMoi(u);
       if (u.role === "super_admin") await rechargerClients();
     }).catch(() => nav("/connexion"));
@@ -63,7 +65,7 @@ function Cadre() {
             </select>) : moi.client?.nom}</div>
           <nav>{MENU.filter(([a, , roles]) => superAdmin ? (a === "/clients" || a === "/parametres" || (session.client() && roles.includes("admin"))) : roles.includes(moi.role)).map(([a, l]) =>
             <NavLink key={a} to={a} end={a === "/"}>{titreMenu(l)}</NavLink>)}</nav>
-          <div className="pied"><div>{moi.nom}</div><Version /><button onClick={sortir}>Déconnexion</button></div>
+          <div className="pied"><div>{moi.nom}</div><button onClick={() => nav("/nouveau-mot-de-passe")}>🔑 Mon mot de passe</button><Version /><button onClick={sortir}>Déconnexion</button></div>
         </aside>
         <main><Outlet /></main>
       </div>
@@ -78,6 +80,7 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/connexion" element={<Connexion />} />
+          <Route path="/nouveau-mot-de-passe" element={<NouveauMotDePasse />} />
           <Route element={<Cadre />}>
             <Route index element={<TableauDeBord />} />
             <Route path="interventions" element={<Interventions />} />

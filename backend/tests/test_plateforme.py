@@ -200,3 +200,46 @@ def test_cle_fournie_par_sawali_sortant_et_retour(app_client, monde, faux_sawali
     corps = reponse("w9", "+22670000009", "bonjour")
     assert app_client.post("/api/webhooks/sawali/alpha-centaury", content=corps, headers=signer_webhook(cle_sawali, "x", corps)).status_code == 401
     assert app_client.post("/api/webhooks/sawali/alpha-centaury", content=corps, headers=signer_webhook(nouvelle, "x", corps)).status_code == 200
+
+
+def test_reinitialisation_mot_de_passe(app_client, monde):
+    """Mot de passe perdu : l'admin (ou le super-admin) génère un mot de passe TEMPORAIRE, montré une fois ; changement obligatoire ; sessions fermées."""
+    z = monde["Alpha"]
+    H = entete(z["jeton"])
+    u = app_client.post("/api/utilisateurs", headers=H, json={"nom": "Perdu", "email": "perdu@alpha.bf", "role": "technicien", "mot_de_passe": "ancien-mdp-1"}).json()
+    vieux_jeton = connecter(app_client, "perdu@alpha.bf", "ancien-mdp-1")
+    assert app_client.get("/api/equipements", headers=entete(vieux_jeton)).status_code == 200
+    # Droits : un technicien ne peut pas réinitialiser ; on ne se réinitialise pas soi-même ; pas d'utilisateur d'un autre client
+    assert app_client.post(f"/api/utilisateurs/{u['id']}/reinitialiser-mot-de-passe", headers=entete(vieux_jeton)).status_code == 403
+    moi_admin = app_client.get("/api/auth/moi", headers=H).json()
+    assert app_client.post(f"/api/utilisateurs/{moi_admin['id']}/reinitialiser-mot-de-passe", headers=H).status_code == 400
+    assert app_client.post(f"/api/utilisateurs/{u['id']}/reinitialiser-mot-de-passe", headers=entete(monde["Beta"]["jeton"])).status_code == 404
+    # Réinitialisation par l'admin du client
+    r = app_client.post(f"/api/utilisateurs/{u['id']}/reinitialiser-mot-de-passe", headers=H)
+    assert r.status_code == 200
+    temp = r.json()["mot_de_passe_temporaire"]
+    assert len(temp) == 12 and any(c.isdigit() for c in temp) and any(c.isupper() for c in temp) and any(c.islower() for c in temp)
+    liste = json.dumps(app_client.get("/api/utilisateurs", headers=H).json())
+    assert '"mdp"' not in liste and "scrypt$" not in liste and temp not in liste       # jamais de mot de passe ni de hachage dans une liste
+    # Ancien mot de passe et ancienne session : refusés
+    assert app_client.post("/api/auth/connexion", json={"email": "perdu@alpha.bf", "mot_de_passe": "ancien-mdp-1"}).status_code == 401
+    assert app_client.get("/api/equipements", headers=entete(vieux_jeton)).status_code == 401
+    # Connexion avec le temporaire : tout est bloqué (403) sauf « moi » et le changement
+    c = app_client.post("/api/auth/connexion", json={"email": "perdu@alpha.bf", "mot_de_passe": temp}).json()
+    assert c["utilisateur"]["doit_changer_mdp"] is True
+    Ht = entete(c["jeton"])
+    assert app_client.get("/api/equipements", headers=Ht).status_code == 403
+    assert app_client.get("/api/auth/moi", headers=Ht).json()["doit_changer_mdp"] is True
+    # Changement : mauvais ancien, trop court, identique -> refusés ; puis accepté
+    ch = lambda a, n: app_client.post("/api/auth/changer-mot-de-passe", headers=Ht, json={"ancien": a, "nouveau": n})
+    assert ch("faux", "nouveau-mdp-9").status_code == 401 and ch(temp, "court").status_code == 400 and ch(temp, temp).status_code == 400
+    ok = ch(temp, "nouveau-mdp-9")
+    assert ok.status_code == 200
+    nouveau_jeton = ok.json()["jeton"]
+    assert app_client.get("/api/equipements", headers=entete(nouveau_jeton)).status_code == 200
+    assert app_client.get("/api/equipements", headers=Ht).status_code == 401                          # l'ancien jeton est fermé
+    assert connecter(app_client, "perdu@alpha.bf", "nouveau-mdp-9")
+    # Le super-administrateur peut aussi le faire (client choisi)
+    root = monde["root"]
+    r2 = app_client.post(f"/api/utilisateurs/{u['id']}/reinitialiser-mot-de-passe", headers=entete(root, z["client"]["id"]))
+    assert r2.status_code == 200 and r2.json()["mot_de_passe_temporaire"] != temp
