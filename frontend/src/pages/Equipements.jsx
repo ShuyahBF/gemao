@@ -3,6 +3,7 @@ import { api } from "../lib/api.js";
 import { useListe } from "../lib/useListe.js";
 import { useToast } from "../components/Toasts.jsx";
 import Entete from "../components/Entete.jsx";
+import { BoutonIcone, Bouton, Pico } from "../components/Pico.jsx";
 import Tableau from "../components/Tableau.jsx";
 import { useMoi } from "../App.jsx";
 
@@ -29,7 +30,7 @@ export default function Equipements() {
         <input placeholder="Localisation" value={f.localisation} onChange={(e) => setF({ ...f, localisation: e.target.value })} />
         <input placeholder="Catégorie" value={f.categorie} onChange={(e) => setF({ ...f, categorie: e.target.value })} />
         <select value={f.criticite} onChange={(e) => setF({ ...f, criticite: e.target.value })}><option value="basse">Criticité basse</option><option value="normale">Criticité normale</option><option value="haute">Criticité haute</option></select>
-        <button className="primaire">➕ Ajouter</button>
+        <BoutonIcone type="submit" nom="ajouter" titre="Ajouter l'équipement" variante="primaire" />
       </form>}
       <Tableau lignes={lignes} vide="Aucun équipement." colonnes={[
         { titre: "Code", valeur: (e) => e.code }, { titre: "Nom", valeur: (e) => e.nom }, { titre: "Localisation", valeur: (e) => e.localisation },

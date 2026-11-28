@@ -21,6 +21,18 @@ Page de connexion → « 📲 Se connecter par code WhatsApp » : on saisit son 
 Code valable 5 minutes, à usage unique, 5 essais, 1 code par minute et 5 par heure et par compte, jamais gardé en clair (empreinte salée ; texte du journal remplacé). Même réponse que le compte existe ou non.
 Il faut que le client ait WhatsApp activé et sa clé SAWALI enregistrée, et que l'utilisateur ait un numéro. Le super-administrateur garde son mot de passe.
 
+## Connexion par compte Google
+Même identifiant OAuth que SAWALI et auRor, même méthode qu'auRor (flux « à code », aucun compte créé ni rapproché par e-mail : seul un compte DÉJÀ LIÉ depuis « Mon compte » se connecte par Google).
+**À faire pour l'activer** :
+1. Google Cloud Console → l'« ID client OAuth » déjà utilisé par SAWALI / auRor → ajouter l'URI de redirection autorisée `https://<adresse de l'API GeMAO>/api/auth/google/retour` (ex. `https://gemao-api.onrender.com/api/auth/google/retour`).
+2. Render → service `gemao-api` → Environment : `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET` (mêmes valeurs que sur SAWALI ; le secret est saisi par le propriétaire, jamais dans le chat).
+Sans ces variables, le bouton Google n'apparaît pas.
+
+## Clés d'accès / biométrie (WebAuthn)
+Empreinte, visage, code du téléphone ou clé de sécurité. **Désactivées tant qu'aucun domaine n'est défini** : le super-administrateur le saisit dans Paramètres → « Connexion Sécurisée »
+(domaine du SITE, ex. `gemao.exemple.bf`, sans port ni adresse IP ; champ vide = désactivées). Les clés sont liées au domaine : en changer rend les anciennes inutilisables (elles restent listées, marquées « autre domaine »).
+Chacun enregistre ses clés dans « Mon compte ». Défi à usage unique de 5 minutes, signature vérifiée côté serveur (bibliothèque `webauthn`), origine contrôlée, compteur de signatures suivi.
+
 ## Multi-pays
 Chaque client appartient à UN pays (liste déroulante, catalogue dans `backend/pays.py`, 22 pays dont Burkina Faso, Côte d'Ivoire, Mali, Sénégal, Cameroun…) qui fixe :
 l'**indicatif** (numéros saisis en local ou en international, stockés au format international pour WhatsApp), la **devise** des coûts et le **fuseau horaire** des échéances préventives.

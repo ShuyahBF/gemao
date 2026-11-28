@@ -6,6 +6,8 @@ pymongo==4.6.3
 pydantic==2.7.1
 pydantic-settings==2.2.1
 pyjwt==2.8.0
-cryptography==42.0.5   # chiffrement des clés HMAC des clients au repos (Fernet)
+cryptography==44.0.2   # chiffrement des clés HMAC des clients au repos (Fernet) ; version minimale exigée par webauthn
 httpx==0.27.0
 tzdata==2024.1   # fuseaux horaires des pays (zoneinfo)
+webauthn==2.5.2   # clés d'accès / biométrie (WebAuthn)
+pyOpenSSL==25.0.0   # dépendance de webauthn, compatible avec cryptography 44

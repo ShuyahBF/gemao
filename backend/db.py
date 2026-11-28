@@ -45,6 +45,14 @@ async def ensure_indexes() -> None:
         await db[coll].create_index([("client_id", 1), ("code", 1)], unique=True)
     await db.interventions.create_index([("client_id", 1), ("numero", 1)], unique=True)
     await db.interventions.create_index([("client_id", 1), ("statut", 1)])
+    # Une identité Google = un seul compte
+    await db.users.create_index("google.sub", unique=True, partialFilterExpression={"google.sub": {"$type": "string"}})
+    await db.google_codes.create_index("empreinte", unique=True)
+    await db.google_codes.create_index("expire_dt", expireAfterSeconds=0)
+    await db.passkeys.create_index("credential_id", unique=True)
+    await db.passkeys.create_index("user_id")
+    await db.defis_webauthn.create_index("id", unique=True)
+    await db.defis_webauthn.create_index("expire_dt", expireAfterSeconds=0)
     await db.codes_connexion.create_index("user_id")
     await db.codes_connexion.create_index("expire_dt", expireAfterSeconds=0)   # purge automatique des codes périmés
     # Un message WhatsApp entrant n'est traité qu'une fois (rejeu d'un webhook = ignoré)

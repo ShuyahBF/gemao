@@ -4,7 +4,8 @@ import sys
 from pathlib import Path
 
 os.environ.update({"MONGO_URL": "mongomock://", "JWT_SECRET": "secret-de-test", "ADMIN_EMAIL": "root@test.bf",
-                   "ADMIN_PASSWORD": "root-motdepasse", "LILUVINE_WA_URL": "https://sawali.test/api/wa", "PRESENCE_SAWALI": "0"})
+                   "ADMIN_PASSWORD": "root-motdepasse", "LILUVINE_WA_URL": "https://sawali.test/api/wa", "PRESENCE_SAWALI": "0",
+                   "GOOGLE_CLIENT_ID": "id-test.apps.googleusercontent.com", "GOOGLE_CLIENT_SECRET": "secret-test"})
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import httpx  # noqa: E402

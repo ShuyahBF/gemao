@@ -1,7 +1,8 @@
+import { BoutonIcone } from "./Pico.jsx";
 import { useToast } from "./Toasts.jsx";
 
-// En-tête de page avec le bouton « Actualiser » (règle 17) : toast « en cours » puis résultat chiffré.
-export default function Entete({ titre, charger, children, unite = "élément(s)" }) {
+// En-tête de page : grand titre léger + bouton « Actualiser » en pictogramme (règle 17 : toast « en cours » puis résultat chiffré).
+export default function Entete({ titre, surtitre = "GeMAO", charger, children, unite = "élément(s)" }) {
   const toast = useToast();
   const actualiser = async () => {
     toast(`Actualisation de « ${titre} » en cours…`);
@@ -10,8 +11,8 @@ export default function Entete({ titre, charger, children, unite = "élément(s)
   };
   return (
     <div className="entete-page">
-      <h1>{titre}</h1>
-      <div className="actions">{children}<button onClick={actualiser}>🔄 Actualiser</button></div>
+      <div><div className="surtitre">{surtitre}</div><h1>{titre}</h1></div>
+      <div className="actions">{children}{charger && <BoutonIcone nom="actualiser" titre="Actualiser" variante="contour" onClick={actualiser} />}</div>
     </div>
   );
 }

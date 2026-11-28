@@ -40,9 +40,12 @@ GeMAO = GMAO multi-clients (FastAPI + MongoDB + React) ; chaque client a son ém
 
 ## Connexion par code WhatsApp (règle du propriétaire, 28/11/2026 : « go pour le code WhatsApp »)
 - `backend/codes_connexion.py` + `routes/auth.py` (`/auth/code-wa/demander`, `/auth/code-wa/verifier`). Le code n'est JAMAIS gardé en clair ni journalisé ; réponse identique que le compte existe ou non ; envoi en arrière-plan.
-- Suite prévue (même méthode que SAWALI) : compte Google, puis clés d'accès / biométrie (WebAuthn, nom de domaine définitif nécessaire).
+- Compte Google (même identifiant OAuth que SAWALI / auRor, `routes/google.py`, `google_auth.py`) : seuls les comptes déjà liés se connectent ; inactif sans `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`.
+- Clés d'accès / biométrie (`routes/passkeys.py`) : DÉSACTIVÉES tant que le super-administrateur n'a pas défini le domaine (Paramètres → Connexion Sécurisée).
 
 ## Interface
+- Style visuel (28/11/2026) : navigation en haut, grands titres légers, cartes sobres, chiffres clés en grand, pied de page sombre (inspiration : sites de constructeurs automobiles, sans copie d'éléments protégés) ;
+  palette graphite / blanc / orange. **Pictogrammes expressifs et intuitifs plutôt que gros boutons** (règle du propriétaire) : `components/Pico.jsx` (`BoutonIcone` = pictogramme seul avec info-bulle ; `Bouton` = pilule compacte avec libellé court).
 - Tableaux (règles 3, 19, 24) : nombres à DROITE ; survol bleu clair `rgba(56,189,248,.16)` ; sélection `#f6a35b` + police `#0A1E3D` ; TOUTES les colonnes de
   données triables (▲ ▼ ⇅, vides en dernier) ; plus de 30 lignes = défilement avec en-tête fixe.
 - Mots de passe, PIN, clés (règle 22) : pictogramme œil, un seul composant `ChampMotDePasse`. Captures d'écran découragées (`lib/securiteEcran.js`).

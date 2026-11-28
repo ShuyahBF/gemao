@@ -3,6 +3,7 @@ import { api } from "../lib/api.js";
 import { useListe } from "../lib/useListe.js";
 import { useToast } from "../components/Toasts.jsx";
 import Entete from "../components/Entete.jsx";
+import { BoutonIcone, Bouton, Pico } from "../components/Pico.jsx";
 import Tableau from "../components/Tableau.jsx";
 import { useMoi } from "../App.jsx";
 import Modal from "../components/Modal.jsx";
@@ -48,34 +49,34 @@ export default function Interventions() {
         <select value={f.priorite} onChange={(e) => setF({ ...f, priorite: e.target.value })}>
           {["basse", "normale", "haute", "urgente"].map((p) => <option key={p} value={p}>Priorité {p}</option>)}</select>
         <label><input type="checkbox" checked={f.arret_production} onChange={(e) => setF({ ...f, arret_production: e.target.checked })} /> Arrêt de production</label>
-        <button className="primaire">➕ Déclarer</button>
+        <BoutonIcone type="submit" nom="ajouter" titre="Déclarer l'intervention" variante="primaire" />
       </form>
       <Tableau lignes={lignes} vide="Aucune intervention." colonnes={[
         { titre: "N°", valeur: (o) => o.numero, rendu: (o) => <b className="ref">{o.numero}</b> }, { titre: "Équipement", valeur: (o) => o.equipement_code },
-        { titre: "Titre", valeur: (o) => o.titre }, { titre: "Priorité", valeur: (o) => o.priorite, rendu: (o) => <span className={`badge p-${o.priorite}`}>{o.priorite === "urgente" ? "🔥 " : ""}{o.priorite}</span> },
+        { titre: "Titre", valeur: (o) => o.titre }, { titre: "Priorité", valeur: (o) => o.priorite, rendu: (o) => <span className={`badge p-${o.priorite}`}>{o.priorite === "urgente" && <Pico nom="urgent" taille={13} />}{o.priorite}</span> },
         { titre: "Statut", valeur: (o) => STATUTS[o.statut], rendu: (o) => <span className={`badge s-${o.statut}`}>{STATUTS[o.statut]}</span> }, { titre: "Créée le", valeur: (o) => o.cree_le, rendu: (o) => o.cree_le.slice(0, 10) },
         { titre: `Coût (${devise})`, valeur: (o) => o.cout_total, nombre: true, rendu: (o) => o.cout_total != null ? <span className="ok-texte">{o.cout_total.toLocaleString("fr-FR")}</span> : "—" },
         { titre: "Actions", action: true, valeur: () => null, rendu: (o) => !technique ? null : (
           <span className="actions">
-            {o.statut === "demande" && <select defaultValue="" onChange={(e) => e.target.value && agir(o, "planifier", { technicien_id: e.target.value })}>
+            {o.statut === "demande" && <select defaultValue="" aria-label="Affecter à un technicien" style={{ height: 36, fontSize: ".82rem" }} onChange={(e) => e.target.value && agir(o, "planifier", { technicien_id: e.target.value })}>
               <option value="">Affecter à…</option>{techniciens.map((t) => <option key={t.id} value={t.id}>{t.nom}</option>)}</select>}
-            {["demande", "planifiee"].includes(o.statut) && <button onClick={() => agir(o, "demarrer")}>▶ Démarrer</button>}
-            {o.statut === "en_cours" && <button onClick={() => setCloture({ ot: o, rapport: "", main_oeuvre: 0, piece_id: "", quantite: 1, pieces: [] })}>✅ Clôturer</button>}
-            {["demande", "planifiee", "en_cours"].includes(o.statut) && <button onClick={() => agir(o, "annuler")}>✖</button>}
+            {["demande", "planifiee"].includes(o.statut) && <BoutonIcone nom="demarrer" titre="Démarrer l'intervention" variante="accent" onClick={() => agir(o, "demarrer")} />}
+            {o.statut === "en_cours" && <BoutonIcone nom="ok" titre="Clôturer l'intervention" variante="primaire" onClick={() => setCloture({ ot: o, rapport: "", main_oeuvre: 0, piece_id: "", quantite: 1, pieces: [] })} />}
+            {["demande", "planifiee", "en_cours"].includes(o.statut) && <BoutonIcone nom="non" titre="Annuler l'intervention" variante="danger" onClick={() => agir(o, "annuler")} />}
           </span>) }]} />
       {cloture && (
         <Modal onFermer={() => setCloture(null)}><form className="carte" onSubmit={(e) => { e.preventDefault(); agir(cloture.ot, "cloturer", { rapport: cloture.rapport, cout_main_oeuvre: Number(cloture.main_oeuvre) || 0, pieces: cloture.pieces }); }}>
-          <h2>Clôturer {cloture.ot.numero}</h2>
+          <h3>Clôturer {cloture.ot.numero}</h3>
           <textarea placeholder="Rapport d'intervention" value={cloture.rapport} onChange={(e) => setCloture({ ...cloture, rapport: e.target.value })} required minLength={3} />
           <div className="ligne-form">
             <select value={cloture.piece_id} onChange={(e) => setCloture({ ...cloture, piece_id: e.target.value })}>
               <option value="">— Pièce utilisée —</option>{pieces.map((p) => <option key={p.id} value={p.id}>{p.code} — {p.nom} (stock {p.stock})</option>)}</select>
             <input type="number" min="0.01" step="any" value={cloture.quantite} onChange={(e) => setCloture({ ...cloture, quantite: e.target.value })} />
-            <button type="button" onClick={() => cloture.piece_id && setCloture({ ...cloture, pieces: [...cloture.pieces, { piece_id: cloture.piece_id, quantite: Number(cloture.quantite) }], piece_id: "" })}>Ajouter</button>
+            <BoutonIcone nom="ajouter" titre="Ajouter la pièce" onClick={() => cloture.piece_id && setCloture({ ...cloture, pieces: [...cloture.pieces, { piece_id: cloture.piece_id, quantite: Number(cloture.quantite) }], piece_id: "" })} />
           </div>
           {cloture.pieces.map((p, i) => <div key={i} className="puce">{pieces.find((x) => x.id === p.piece_id)?.nom} × {p.quantite}</div>)}
           <input type="number" min="0" placeholder={`Main d'œuvre (${devise})`} value={cloture.main_oeuvre} onChange={(e) => setCloture({ ...cloture, main_oeuvre: e.target.value })} />
-          <div className="actions"><button className="primaire">Valider la clôture</button><button type="button" onClick={() => setCloture(null)}>Annuler</button></div>
+          <div className="actions"><Bouton type="submit" variante="primaire" nom="ok">Valider la clôture</Bouton><Bouton onClick={() => setCloture(null)}>Annuler</Bouton></div>
         </form></Modal>)}
     </>
   );

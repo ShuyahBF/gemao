@@ -11,6 +11,8 @@
     "lint": "oxlint src"
   },
   "dependencies": {
+    "@simplewebauthn/browser": "^11.0.0",
+    "lucide-react": "^0.468.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-router-dom": "^7.18.3"

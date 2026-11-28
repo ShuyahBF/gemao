@@ -3,6 +3,7 @@ import { api } from "../lib/api.js";
 import { useListe } from "../lib/useListe.js";
 import { useToast } from "../components/Toasts.jsx";
 import Entete from "../components/Entete.jsx";
+import { BoutonIcone, Bouton, Pico } from "../components/Pico.jsx";
 import Tableau from "../components/Tableau.jsx";
 import { useMoi } from "../App.jsx";
 
@@ -32,14 +33,14 @@ export default function Stock() {
         <input placeholder="Code" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} required />
         <input placeholder="Nom" value={f.nom} onChange={(e) => setF({ ...f, nom: e.target.value })} required />
         {num("stock", "Stock")}{num("seuil", "Seuil d'alerte")}{num("prix_unitaire", `Prix unitaire (${devise})`)}
-        <button className="primaire">➕ Ajouter</button>
+        <BoutonIcone type="submit" nom="ajouter" titre="Ajouter la pièce" variante="primaire" />
       </form>
       <Tableau lignes={lignes} vide="Aucune pièce." colonnes={[
         { titre: "Code", valeur: (p) => p.code }, { titre: "Pièce", valeur: (p) => p.nom },
         { titre: "Stock", valeur: (p) => p.stock, nombre: true, rendu: (p) => <b className={p.stock <= p.seuil ? "alerte-texte" : ""}>{p.stock}</b> },
         { titre: "Seuil", valeur: (p) => p.seuil, nombre: true },
         { titre: `Prix (${devise})`, valeur: (p) => p.prix_unitaire, nombre: true, rendu: (p) => p.prix_unitaire.toLocaleString("fr-FR") },
-        { titre: "Mouvement", action: true, valeur: () => null, rendu: (p) => <span className="actions"><button onClick={() => mouvement(p, "entree")}>⬆ Entrée</button><button onClick={() => mouvement(p, "sortie")}>⬇ Sortie</button></span> }]} />
+        { titre: "Mouvement", action: true, valeur: () => null, rendu: (p) => <span className="actions"><BoutonIcone nom="ajouter" titre="Entrée de stock" variante="accent" onClick={() => mouvement(p, "entree")} /><BoutonIcone nom="bas" titre="Sortie de stock" onClick={() => mouvement(p, "sortie")} /></span> }]} />
     </>
   );
 }

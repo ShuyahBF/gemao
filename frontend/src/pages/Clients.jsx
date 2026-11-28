@@ -3,6 +3,7 @@ import { api } from "../lib/api.js";
 import { useListe } from "../lib/useListe.js";
 import { useToast } from "../components/Toasts.jsx";
 import Entete from "../components/Entete.jsx";
+import { BoutonIcone, Bouton, Pico } from "../components/Pico.jsx";
 import Tableau from "../components/Tableau.jsx";
 import { EXEMPLE_EMAIL, EXEMPLE_NOM } from "../lib/exemplesIdentite.js";
 import Modal from "../components/Modal.jsx";
@@ -56,7 +57,7 @@ export default function Clients() {
         <ChampMotDePasse valeur={f.admin_mot_de_passe} onChange={(v) => setF({ ...f, admin_mot_de_passe: v })} placeholder="Mot de passe de l'admin (8 car. min.)" autoComplete="new-password" />
         <input placeholder="Code émetteur SAWALI (facultatif, sinon gemao-<client>)" value={f.emetteur} onChange={(e) => setF({ ...f, emetteur: e.target.value })} />
         <ChampMotDePasse valeur={f.cle_hmac} onChange={(v) => setF({ ...f, cle_hmac: v })} placeholder="Clé générée par SAWALI (facultatif)" autoComplete="off" required={false} />
-        <button className="primaire">➕ Créer le client</button>
+        <BoutonIcone type="submit" nom="ajouter" titre="Créer le client" variante="primaire" />
       </form>
       <div className="ligne-form"><select value={filtrePays} onChange={(e) => setFiltrePays(e.target.value)}>
         <option value="">Tous les pays</option>{pays.filter((p) => lignes.some((c) => c.pays === p.code)).map((p) => <option key={p.code} value={p.code}>{p.nom}</option>)}</select></div>
@@ -65,21 +66,21 @@ export default function Clients() {
         { titre: "Empreinte clé", valeur: (c) => c.cle_hmac_empreinte, rendu: (c) => c.cle_hmac_empreinte ? `…${c.cle_hmac_empreinte}` : "—" },
         { titre: "Actif", valeur: (c) => (c.actif ? "Oui" : "Non") }, { titre: "WhatsApp", valeur: (c) => (c.wa_actif ? "Oui" : "Non") },
         { titre: "Actions", action: true, valeur: () => null, rendu: (c) => <span className="actions">
-          <button onClick={() => { setCle({ ...c, nom: c.nom }); setCleSawali(""); }}>🔗 Raccordement SAWALI</button>
-          <button onClick={() => rotation(c)}>🔑 Générer une clé</button><button onClick={() => basculer(c, "actif")}>{c.actif ? "⏸ Suspendre" : "▶ Réactiver"}</button>
-          <button onClick={() => basculer(c, "wa_actif")}>{c.wa_actif ? "🔕 Couper WhatsApp" : "🔔 Activer WhatsApp"}</button></span> }]} />
+          <BoutonIcone nom="lien" titre="Raccordement SAWALI (code, URL de retour, clé)" variante="accent" onClick={() => { setCle({ ...c, nom: c.nom }); setCleSawali(""); }} />
+          <BoutonIcone nom="cle" titre="Générer une nouvelle clé HMAC (remplace l'ancienne)" onClick={() => rotation(c)} /><BoutonIcone nom={c.actif ? "pause" : "demarrer"} titre={c.actif ? "Suspendre le client" : "Réactiver le client"} variante={c.actif ? "" : "accent"} onClick={() => basculer(c, "actif")} />
+          <BoutonIcone nom="whatsapp" titre={c.wa_actif ? "Couper WhatsApp pour ce client" : "Activer WhatsApp pour ce client"} variante={c.wa_actif ? "" : "danger"} onClick={() => basculer(c, "wa_actif")} /></span> }]} />
       {cle && <Modal large onFermer={() => setCle(null)}><form className="carte" onSubmit={enregistrerCle}>
-        <h2>🔗 Raccordement SAWALI — {cle.nom}</h2>
+        <h3><Pico nom="lien" /> Raccordement SAWALI — {cle.nom}</h3>
         <p><b>1.</b> Dans SAWALI (Transmission WA Universelle → Émetteurs), créez l'émetteur avec :</p>
         <p>Code : <code>{cle.emetteur}</code></p>
-        <p>URL de retour : <code className="cle">{urlRetour(cle.code)}</code> <button type="button" onClick={() => copier(urlRetour(cle.code), "URL de retour")}>📋 Copier l'URL</button></p>
+        <p>URL de retour : <code className="cle">{urlRetour(cle.code)}</code> <BoutonIcone nom="copier" titre="Copier l'URL de retour" onClick={() => copier(urlRetour(cle.code), "URL de retour")} /></p>
         {cle.cle_hmac && <>
           <p className="aide">Clé générée par GeMAO (à utiliser seulement si SAWALI vous laisse saisir la clé) :</p>
           <p className="cle">{cle.cle_hmac}</p><p className="erreur">{cle.avertissement}</p>
-          <button type="button" onClick={() => copier(cle.cle_hmac, "Clé")}>📋 Copier la clé</button></>}
+          <Bouton nom="copier" onClick={() => copier(cle.cle_hmac, "Clé")}>Copier la clé</Bouton></>}
         <p><b>2.</b> SAWALI génère la clé de l'émetteur : copiez-la et collez-la ici.</p>
         <ChampMotDePasse valeur={cleSawali} onChange={setCleSawali} placeholder="Clé générée par SAWALI" autoComplete="off" />
-        <div className="actions"><button className="primaire">💾 Enregistrer la clé</button><button type="button" onClick={() => setCle(null)}>✖ Fermer</button></div>
+        <div className="actions"><Bouton type="submit" variante="primaire" nom="enregistrer">Enregistrer la clé</Bouton><Bouton onClick={() => setCle(null)}>Fermer</Bouton></div>
       </form></Modal>}
     </>
   );

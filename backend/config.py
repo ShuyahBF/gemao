@@ -41,6 +41,11 @@ class Settings(BaseSettings):
     presence_sawali: str = "1"                    # « 0 » = désactivée (tests, poste de développement)
     presence_sawali_url: str = "https://api.sawalismartsystems.com/api/presence-logiciel"
 
+    # --- Connexion par Google : MÊME identifiant OAuth que SAWALI et auRor (à copier de leurs variables dans Render) ---
+    google_client_id: str = ""
+    google_client_secret: str = ""            # SECRET
+    google_redirect_uri: str = ""             # facultatif ; sinon https://<adresse de l'API>/api/auth/google/retour
+
     # --- Site (CORS) ---
     frontend_origin: str = "http://localhost:5173"
 

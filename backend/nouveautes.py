@@ -1,8 +1,11 @@
 """Cartes « Nouveautés » de la page Paramètres (règle 5 : une entrée par lot déployé, MÊME numéro que lot.py).
 `rubrique` = titre EXACT d'une rubrique de la page Paramètres (RUBRIQUES) : la carte ouvre le réglage, jamais l'écran d'usage."""
-RUBRIQUES = ("Version Et Nouveautés", "WhatsApp Et Clés HMAC", "Pays Et Devises", "Performances")
+RUBRIQUES = ("Version Et Nouveautés", "WhatsApp Et Clés HMAC", "Connexion Sécurisée", "Pays Et Devises", "Performances")
 
 NOUVEAUTES = [
+    {"lot": "14", "titre": "Nouvelle interface, Google et clés d'accès",
+     "description": "Nouveau design (navigation en haut, pictogrammes), connexion par compte Google, clés d'accès / biométrie (activées dès qu'un domaine est défini), page Mon compte.",
+     "date": "2026-11-28", "rubrique": "Connexion Sécurisée"},
     {"lot": "13", "titre": "Connexion par code WhatsApp",
      "description": "Sur la page de connexion : « Se connecter par code WhatsApp ». Code à 6 chiffres, valable 5 minutes, envoyé sur le numéro du compte par le modèle d'authentification de SAWALI.",
      "date": "2026-11-28", "rubrique": "WhatsApp Et Clés HMAC"},

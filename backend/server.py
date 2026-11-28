@@ -13,7 +13,7 @@ from outils import maintenant, nouvel_id
 import asyncio
 import mesure
 import presence_sawali
-from routes import auth, clients, equipements, interventions, pieces, preventif, systeme, tableau, utilisateurs, whatsapp
+from routes import auth, clients, google, passkeys, equipements, interventions, pieces, preventif, systeme, tableau, utilisateurs, whatsapp
 from securite import hacher_mot_de_passe
 
 settings = get_settings()
@@ -41,7 +41,7 @@ app.add_middleware(CORSMiddleware, allow_origins=settings.frontend_origins, allo
                    allow_methods=["*"], allow_headers=["*"])
 
 api = APIRouter(prefix="/api")
-for module in (auth, clients, utilisateurs, equipements, pieces, interventions, preventif, tableau, whatsapp, systeme):
+for module in (auth, clients, google, passkeys, utilisateurs, equipements, pieces, interventions, preventif, tableau, whatsapp, systeme):
     api.include_router(module.router)
 
 
@@ -51,4 +51,5 @@ async def health():
 
 
 api.include_router(clients.pays_router)
+api.include_router(passkeys.reglage)
 app.include_router(api)
