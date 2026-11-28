@@ -1,0 +1,68 @@
+:root { --fond:#f5f6f8; --carte:#fff; --texte:#1c2330; --doux:#6b7686; --accent:#e8710a; --bord:#dde1e8; --ok:#1a7f4b; --err:#c0392b; }
+@media (prefers-color-scheme: dark) { :root { --fond:#12161d; --carte:#1b212b; --texte:#e7ebf1; --doux:#98a3b3; --bord:#2c3542; } }
+* { box-sizing: border-box; }
+body { margin:0; font-family: system-ui, sans-serif; background: var(--fond); color: var(--texte); }
+h1 { font-size:1.4rem; margin:0 } h2 { font-size:1.1rem; margin:1.5rem 0 .5rem }
+input, select, textarea, button { font:inherit; color:inherit; background:var(--carte); border:1px solid var(--bord); border-radius:8px; padding:.5rem .7rem; min-height:40px; }
+button { cursor:pointer } button.primaire { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600 }
+textarea { width:100%; min-height:90px }
+code { background:var(--bord); padding:.1rem .35rem; border-radius:4px }
+.mise-en-page { display:grid; grid-template-columns: 230px 1fr; min-height:100vh }
+aside { background:var(--carte); border-right:1px solid var(--bord); padding:1rem; display:flex; flex-direction:column; gap:.75rem }
+.logo { font-weight:800; font-size:1.4rem; color:var(--accent) } .client { font-weight:600; color:var(--doux) } .client select { width:100% }
+nav { display:flex; flex-direction:column; gap:.2rem } nav a { padding:.55rem .7rem; border-radius:8px; color:inherit; text-decoration:none }
+nav a.active { background:var(--accent); color:#fff } .pied { margin-top:auto; display:flex; flex-direction:column; gap:.4rem; color:var(--doux) }
+main { padding:1.25rem; min-width:0 }
+.entete-page { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.75rem; margin-bottom:1rem }
+.actions { display:flex; gap:.4rem; flex-wrap:wrap; align-items:center }
+.ligne-form { display:flex; flex-wrap:wrap; gap:.5rem; margin-bottom:1rem; align-items:center } .ligne-form > * { flex:1 1 150px } .ligne-form button { flex:0 0 auto }
+.cadre-tableau { background:var(--carte); border:1px solid var(--bord); border-radius:10px; overflow-x:auto }
+.cadre-tableau.defile { max-height: calc(40px * 31); overflow-y:auto } .cadre-tableau.defile thead th { position:sticky; top:0 }
+table { width:100%; border-collapse:collapse } th, td { padding:.55rem .7rem; text-align:left; border-bottom:1px solid var(--bord); white-space:nowrap }
+th { background:var(--carte); font-size:.85rem; color:var(--doux); user-select:none } th.triable { cursor:pointer } th.actif { color:var(--accent); font-weight:700 }
+.nombre { text-align:right } tbody tr:hover { background:color-mix(in srgb, var(--accent) 8%, transparent) } .cliquable { cursor:pointer }
+.vide { color:var(--doux); padding:1rem } .erreur { color:var(--err) } .alerte-texte { color:var(--err) } .aide { color:var(--doux) }
+.kpis { display:grid; grid-template-columns: repeat(auto-fill, minmax(160px,1fr)); gap:.75rem }
+.kpi { background:var(--carte); border:1px solid var(--bord); border-radius:10px; padding:.9rem; display:flex; flex-direction:column; gap:.2rem }
+.kpi b { font-size:1.6rem } .kpi span { color:var(--doux); font-size:.85rem } .kpi.alerte b { color:var(--err) }
+.carte { background:var(--carte); border:1px solid var(--bord); border-radius:12px; padding:1.25rem; display:flex; flex-direction:column; gap:.7rem }
+.connexion { max-width:380px; margin:12vh auto; text-align:center } .connexion h1 { color:var(--accent); font-size:2rem } .connexion p { margin:0; color:var(--doux) }
+.champ-secret { position:relative } .champ-secret input { width:100%; padding-right:48px } .oeil { position:absolute; right:0; top:0; width:44px; height:100%; border:0; background:transparent }
+.fenetre { position:fixed; inset:0; background:#0007; display:grid; place-items:center; padding:1rem; z-index:10 } .fenetre .carte { width:min(560px,100%); max-height:90vh; overflow:auto }
+.cle { font-family:monospace; word-break:break-all; background:var(--bord); padding:.7rem; border-radius:8px; user-select:all }
+.puce { background:var(--bord); border-radius:999px; padding:.2rem .7rem; width:fit-content }
+.toasts { position:fixed; bottom:1rem; right:1rem; display:flex; flex-direction:column; gap:.4rem; z-index:20 }
+.toast { background:var(--carte); border:1px solid var(--bord); border-left:4px solid var(--accent); padding:.6rem .9rem; border-radius:8px; box-shadow:0 2px 8px #0003 } .toast.ok { border-left-color:var(--ok) } .toast.erreur { border-left-color:var(--err) }
+@media (max-width: 760px) { .mise-en-page { grid-template-columns: 1fr } aside { border-right:0; border-bottom:1px solid var(--bord) } nav { flex-direction:row; flex-wrap:wrap } main { padding:1rem 16px } }
+@media print { aside, .actions, .ligne-form { display:none } .cadre-tableau.defile { max-height:none } }
+/* --- Règle 3 : tableaux — survol bleu clair transparent, sélection orange clair avec police bleu nuit (contraste 7,7:1) --- */
+tbody tr:hover { background: rgba(56, 189, 248, 0.16); }
+tbody tr.ligne-selectionnee, tbody tr[aria-selected="true"] { background: #f6a35b; color: #0A1E3D; }
+tbody tr.ligne-selectionnee .ref, tbody tr.ligne-selectionnee .ok-texte, tbody tr.ligne-selectionnee .alerte-texte { color: #0A1E3D; }
+/* --- Règle 11 : modale dimensionnée (28 rem, 36 rem si large, 85 % de la hauteur, défilement dans la fenêtre) --- */
+.modale { background: var(--carte); width: min(28rem, 100%); max-height: 85dvh; overflow-y: auto; border-radius: 12px; }
+.modale.large { width: min(36rem, 100%); }
+.modale > .carte { border: 0; }
+@media (max-width: 760px) { .fenetre { align-items: end; padding: 0 } .modale { border-radius: 14px 14px 0 0 } }
+/* --- Règle 16 : couleurs sobres, jamais la couleur seule (texte ou pictogramme toujours présent) --- */
+.ref { color: #1d63c4 } .ok-texte { color: var(--ok); font-weight: 600 } @media (prefers-color-scheme: dark) { .ref { color: #6aa8ff } }
+.badge { padding: .1rem .55rem; border-radius: 999px; font-size: .8rem; font-weight: 600; background: var(--bord) }
+.s-demande { background: #dbeafe; color: #1e3a8a } .s-planifiee { background: #ede9fe; color: #4c1d95 } .s-en_cours { background: #ffedd5; color: #9a3412 }
+.s-terminee { background: #dcfce7; color: #14532d } .s-annulee { background: #e5e7eb; color: #374151 }
+.p-urgente { background: #fee2e2; color: #991b1b } .p-haute { background: #ffedd5; color: #9a3412 } .p-normale { background: #e0f2fe; color: #075985 } .p-basse { background: #e5e7eb; color: #374151 }
+/* --- Connexion : logo, état du serveur, version --- */
+.logo-rond { width: 56px; height: 56px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 800; font-size: 1.6rem; display: grid; place-items: center; margin: 0 auto }
+.etat-serveur, .version { color: var(--doux) }
+aside .version { font-size: .75rem }
+/* --- Attente : jauge circulaire transparente (arc qui tourne) --- */
+.attente { display: flex; gap: .6rem; align-items: center; justify-content: center; color: var(--doux) }
+.jauge { width: 22px; height: 22px; border-radius: 50%; border: 3px solid transparent; border-top-color: var(--accent); animation: tour .8s linear infinite }
+@keyframes tour { to { transform: rotate(360deg) } }
+/* --- Sécurité : contenu flouté quand la page perd le focus, impression bloquée --- */
+.flou-securite #root { filter: blur(14px); pointer-events: none }
+/* --- Paramètres --- */
+.rubrique { border: 1px solid var(--bord); border-radius: 10px; margin-bottom: .75rem; background: var(--carte) }
+.rubrique-titre { width: 100%; text-align: left; border: 0; font-weight: 700; background: transparent }
+.rubrique-corps { padding: .5rem 1rem 1rem }
+.cartes-nouveautes { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)) }
+.carte-nv { border: 1px solid var(--bord); border-left: 4px solid var(--accent); border-radius: 8px; padding: .75rem; display: flex; flex-direction: column; gap: .4rem }
