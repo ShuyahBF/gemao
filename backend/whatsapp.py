@@ -19,6 +19,7 @@ from typing import Optional, Set
 import httpx
 
 import hmac_sawali
+import pays as catalogue_pays
 from config import get_settings
 from db import db
 from outils import chiffres, maintenant, nouvel_id
@@ -31,7 +32,7 @@ _taches: Set[asyncio.Task] = set()                       # références gardées
 async def envoyer(client: dict, telephone: str, texte: str, reference: str = "") -> str:
     """Envoie et trace. Retourne le statut. Ne lève JAMAIS d'exception."""
     s = get_settings()
-    tel = chiffres(telephone)
+    tel = catalogue_pays.normaliser_tel(telephone, client.get("pays"))   # international, selon le pays du client
     statut = "sans_numero"
     if tel:
         corps = {"id": str(uuid.uuid4()), "to": f"+{tel}", "message": texte, "source": s.liluvine_wa_source}

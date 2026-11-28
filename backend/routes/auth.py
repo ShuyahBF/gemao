@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from db import SANS_ID, db
+import pays as catalogue_pays
 from outils import utilisateur_courant
 from securite import creer_jeton, verifier_mot_de_passe
 
@@ -17,7 +18,8 @@ class Connexion(BaseModel):
 def public(u: dict, client: dict | None = None) -> dict:
     """Utilisateur sans secret (jamais de mot de passe haché)."""
     return {k: u.get(k) for k in ("id", "nom", "email", "telephone", "role", "client_id")} | (
-        {"client": {"id": client["id"], "nom": client["nom"], "code": client["code"]}} if client else {})
+        {"client": {"id": client["id"], "nom": client["nom"], "code": client["code"], "pays": client.get("pays") or "BF",
+                                                  "devise": catalogue_pays.info(client.get("pays"))["symbole"]}} if client else {})
 
 
 @router.post("/connexion")

@@ -50,4 +50,5 @@ async def health():
     return {"ok": True}
 
 
+api.include_router(clients.pays_router)
 app.include_router(api)

@@ -30,7 +30,7 @@ export default function Utilisateurs() {
       <form className="ligne-form" onSubmit={ajouter}>
         <input placeholder={EXEMPLE_NOM} value={f.nom} onChange={(e) => setF({ ...f, nom: e.target.value })} required />
         <input type="email" placeholder={EXEMPLE_EMAIL} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required />
-        <input placeholder="Téléphone WhatsApp (22670123456)" value={f.telephone} onChange={(e) => setF({ ...f, telephone: e.target.value })} />
+        <input placeholder="Téléphone WhatsApp (avec ou sans +indicatif)" value={f.telephone} onChange={(e) => setF({ ...f, telephone: e.target.value })} />
         <select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>{Object.entries(ROLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <ChampMotDePasse valeur={f.mot_de_passe} onChange={(v) => setF({ ...f, mot_de_passe: v })} placeholder="Mot de passe (8 car. min.)" autoComplete="new-password" />
         <button className="primaire">➕ Créer</button>

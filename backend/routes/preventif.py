@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from db import SANS_ID, db
-from outils import client_actif, exiger, maintenant, nouvel_id, utilisateur_courant
+from outils import client_actif, date_locale, exiger, maintenant, nouvel_id, utilisateur_courant
 from routes.interventions import Demande, creer_ot
 
 router = APIRouter(prefix="/preventif", tags=["preventif"], dependencies=[Depends(utilisateur_courant)])
@@ -29,7 +29,7 @@ async def creer(p: Plan, cid: str = Depends(client_actif), _=Depends(exiger("adm
     eq = await db.equipements.find_one({"id": p.equipement_id, "client_id": cid}, SANS_ID)
     if not eq:
         raise HTTPException(404, "Équipement introuvable.")
-    prochaine = p.prochaine_date or (date.today() + timedelta(days=p.periodicite_jours)).isoformat()
+    prochaine = p.prochaine_date or ((await date_locale(cid)) + timedelta(days=p.periodicite_jours)).isoformat()
     doc = {"id": nouvel_id(), "client_id": cid, "equipement_id": eq["id"], "equipement_nom": eq["nom"], "titre": p.titre,
            "periodicite_jours": p.periodicite_jours, "prochaine_date": prochaine, "actif": True, "cree_le": maintenant()}
     await db.plans.insert_one(dict(doc))
@@ -40,11 +40,12 @@ async def creer(p: Plan, cid: str = Depends(client_actif), _=Depends(exiger("adm
 async def generer(cid: str = Depends(client_actif), u: dict = Depends(exiger("admin", "technicien"))):
     """Crée un OT préventif pour chaque plan échu (date <= aujourd'hui) puis avance la prochaine date.
     Rattrapage : la prochaine date repart d'AUJOURD'HUI (pas de rafale d'OT après une longue pause)."""
-    aujourdhui = date.today().isoformat()
+    jour = await date_locale(cid)                    # date du jour dans le fuseau du pays du client
+    aujourdhui = jour.isoformat()
     crees = []
     async for plan in db.plans.find({"client_id": cid, "actif": True, "prochaine_date": {"$lte": aujourdhui}}, SANS_ID):
         # Réservation atomique du plan : deux clics simultanés ne créent pas deux OT
-        suivante = (date.today() + timedelta(days=plan["periodicite_jours"])).isoformat()
+        suivante = (jour + timedelta(days=plan["periodicite_jours"])).isoformat()
         r = await db.plans.update_one({"id": plan["id"], "prochaine_date": plan["prochaine_date"]}, {"$set": {"prochaine_date": suivante}})
         if r.modified_count:
             ot = await creer_ot(cid, u["id"], Demande(equipement_id=plan["equipement_id"], titre=plan["titre"],

@@ -34,6 +34,17 @@ def chiffres(tel: Optional[str]) -> str:
     return re.sub(r"\D", "", tel or "")
 
 
+async def pays_du_client(client_id: str) -> str:
+    c = await db.clients.find_one({"id": client_id}, {"_id": 0, "pays": 1})
+    return (c or {}).get("pays") or "BF"
+
+
+async def date_locale(client_id: str):
+    """Date du jour dans le fuseau du PAYS du client."""
+    import pays
+    return pays.aujourdhui(await pays_du_client(client_id))
+
+
 async def prochain_numero(client_id: str, nom: str, prefixe: str) -> str:
     """Numéro séquentiel PAR CLIENT et par année : OT-2026-0001 (compteur atomique, sans doublon)."""
     annee = datetime.now(timezone.utc).year

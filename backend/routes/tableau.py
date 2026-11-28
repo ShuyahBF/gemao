@@ -1,11 +1,10 @@
 """TABLEAU DE BORD : indicateurs de maintenance du client (une seule requête côté écran)."""
 import asyncio
-from datetime import date
 
 from fastapi import APIRouter, Depends
 
 from db import SANS_ID, db
-from outils import client_actif, exiger
+from outils import client_actif, date_locale, exiger
 
 router = APIRouter(prefix="/tableau", tags=["tableau"], dependencies=[Depends(exiger("admin", "technicien"))])
 
@@ -13,11 +12,12 @@ router = APIRouter(prefix="/tableau", tags=["tableau"], dependencies=[Depends(ex
 @router.get("")
 async def tableau(cid: str = Depends(client_actif)):
     # Lectures indépendantes lancées EN PARALLÈLE (règle 7)
+    jour = await date_locale(cid)
     ots, pieces, equipements, en_retard = await asyncio.gather(
         db.interventions.find({"client_id": cid}, SANS_ID).to_list(None),
         db.pieces.find({"client_id": cid}, SANS_ID).to_list(None),
         db.equipements.find({"client_id": cid}, SANS_ID).to_list(None),
-        db.plans.count_documents({"client_id": cid, "actif": True, "prochaine_date": {"$lt": date.today().isoformat()}}))
+        db.plans.count_documents({"client_id": cid, "actif": True, "prochaine_date": {"$lt": jour.isoformat()}}))
     par_statut: dict = {}
     for o in ots:
         par_statut[o["statut"]] = par_statut.get(o["statut"], 0) + 1

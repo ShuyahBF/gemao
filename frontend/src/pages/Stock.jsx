@@ -4,10 +4,12 @@ import { useListe } from "../lib/useListe.js";
 import { useToast } from "../components/Toasts.jsx";
 import Entete from "../components/Entete.jsx";
 import Tableau from "../components/Tableau.jsx";
+import { useMoi } from "../App.jsx";
 
 export default function Stock() {
   const { lignes, charger, erreur } = useListe("/pieces");
   const toast = useToast();
+  const { devise } = useMoi();
   const vierge = { code: "", nom: "", stock: 0, seuil: 0, prix_unitaire: 0 };
   const [f, setF] = useState(vierge);
   const ajouter = async (e) => {
@@ -29,14 +31,14 @@ export default function Stock() {
       <form className="ligne-form" onSubmit={ajouter}>
         <input placeholder="Code" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} required />
         <input placeholder="Nom" value={f.nom} onChange={(e) => setF({ ...f, nom: e.target.value })} required />
-        {num("stock", "Stock")}{num("seuil", "Seuil d'alerte")}{num("prix_unitaire", "Prix unitaire (FCFA)")}
+        {num("stock", "Stock")}{num("seuil", "Seuil d'alerte")}{num("prix_unitaire", `Prix unitaire (${devise})`)}
         <button className="primaire">➕ Ajouter</button>
       </form>
       <Tableau lignes={lignes} vide="Aucune pièce." colonnes={[
         { titre: "Code", valeur: (p) => p.code }, { titre: "Pièce", valeur: (p) => p.nom },
         { titre: "Stock", valeur: (p) => p.stock, nombre: true, rendu: (p) => <b className={p.stock <= p.seuil ? "alerte-texte" : ""}>{p.stock}</b> },
         { titre: "Seuil", valeur: (p) => p.seuil, nombre: true },
-        { titre: "Prix (FCFA)", valeur: (p) => p.prix_unitaire, nombre: true, rendu: (p) => p.prix_unitaire.toLocaleString("fr-FR") },
+        { titre: `Prix (${devise})`, valeur: (p) => p.prix_unitaire, nombre: true, rendu: (p) => p.prix_unitaire.toLocaleString("fr-FR") },
         { titre: "Mouvement", action: true, valeur: () => null, rendu: (p) => <span className="actions"><button onClick={() => mouvement(p, "entree")}>⬆ Entrée</button><button onClick={() => mouvement(p, "sortie")}>⬇ Sortie</button></span> }]} />
     </>
   );

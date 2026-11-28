@@ -45,17 +45,19 @@ function Cadre() {
   }, [nav]);
   if (!moi) return <p className="vide">Chargement…</p>;
   const superAdmin = moi.role === "super_admin";
+  // Devise affichée = celle du pays du client (super-administrateur : du client choisi)
+  const devise = moi.client?.devise || clients.find((c) => c.id === session.client())?.devise || "FCFA";
   const sortir = () => { session.definir(""); session.choisirClient(""); nav("/connexion"); };
   return (
-    <Moi.Provider value={moi}>
+    <Moi.Provider value={{ ...moi, devise }}>
       <div className="mise-en-page">
         <aside>
           <div className="logo">GeMAO</div>
-          <div className="client">{superAdmin ? (
+          <div className="client">{!superAdmin && moi.client && <span title="Pays du client">🌍 {moi.client.pays} · </span>}{superAdmin ? (
             // Liste déroulante des clients : le super-administrateur choisit celui dont il voit les données
             <select value={session.client()} onChange={(e) => { session.choisirClient(e.target.value); window.location.reload(); }}>
               <option value="">— Choisir un client —</option>
-              {clients.map((c) => <option key={c.id} value={c.id}>{c.nom}</option>)}
+              {clients.map((c) => <option key={c.id} value={c.id}>{c.nom} ({c.pays})</option>)}
             </select>) : moi.client?.nom}</div>
           <nav>{MENU.filter(([, , roles]) => roles.includes(moi.role)).map(([a, l]) =>
             <NavLink key={a} to={a} end={a === "/"}>{titreMenu(l)}</NavLink>)}</nav>

@@ -11,12 +11,13 @@ import WhatsApp from "./WhatsApp.jsx";
 export default function Parametres() {
   const [nv, setNv] = useState(null);
   const [perf, setPerf] = useState([]);
+  const [pays, setPays] = useState([]);
   const [ouverte, setOuverte] = useState("Version Et Nouveautés");
   const moi = useMoi(); const toast = useToast();
   const charger = async () => {
-    const [n, p] = await Promise.all([api("/nouveautes"), api("/performances")]);
-    setNv(n); setPerf(p);
-    return n.cartes.length + p.length;
+    const [n, p, c] = await Promise.all([api("/nouveautes"), api("/performances"), api("/pays")]);
+    setNv(n); setPerf(p); setPays(c);
+    return n.cartes.length + p.length + c.length;
   };
   useEffect(() => { charger().catch((e) => toast(e.message, "erreur")); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const rubrique = (titre, contenu) => (
@@ -35,6 +36,11 @@ export default function Parametres() {
             <button onClick={() => { setOuverte(c.rubrique); document.getElementById(c.rubrique)?.scrollIntoView(); }}>⚙ Ouvrir « {c.rubrique} »</button>
           </div>))}</div></>)}
       {rubrique("WhatsApp Et Clés HMAC", <WhatsApp integre />)}
+      {rubrique("Pays Et Devises", <>
+        <p className="aide">Le pays d'un client fixe l'indicatif des numéros WhatsApp, la devise des coûts et le fuseau horaire des échéances. Il se choisit à la création du client (menu « Clients Et Clés HMAC »).</p>
+        <Tableau lignes={pays.map((p) => ({ ...p, id: p.code }))} vide="Aucun pays." colonnes={[
+          { titre: "Pays", valeur: (p) => p.nom }, { titre: "Code", valeur: (p) => p.code }, { titre: "Indicatif", valeur: (p) => Number(p.indicatif), nombre: true, rendu: (p) => `+${p.indicatif}` },
+          { titre: "Devise", valeur: (p) => p.devise }, { titre: "Symbole", valeur: (p) => p.symbole }, { titre: "Fuseau horaire", valeur: (p) => p.fuseau }]} /></>)}
       {rubrique("Performances", <>
         <p className="aide">Appels les plus lents (objectif : moins de 1 s côté serveur).</p>
         <Tableau lignes={perf.map((p) => ({ ...p, id: p.route }))} vide="Aucun appel mesuré." colonnes={[

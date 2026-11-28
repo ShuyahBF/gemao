@@ -2,10 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../lib/api.js";
 import Entete from "../components/Entete.jsx";
 import Tableau from "../components/Tableau.jsx";
+import { useMoi } from "../App.jsx";
 
 const LIBELLES = { demande: "Demandes", planifiee: "Planifiées", en_cours: "En cours", terminee: "Terminées", annulee: "Annulées" };
 
 export default function TableauDeBord() {
+  const { devise } = useMoi();
   const [t, setT] = useState(null);
   const [erreur, setErreur] = useState("");
   const charger = useCallback(async () => { setT(await api("/tableau")); setErreur(""); return 1; }, []);
@@ -20,7 +22,7 @@ export default function TableauDeBord() {
           <div className="kpi alerte"><b>{t.urgentes_ouvertes}</b><span>Urgentes ouvertes</span></div>
           <div className="kpi"><b>{t.mttr_heures ?? "—"}</b><span>MTTR (heures)</span></div>
           <div className="kpi"><b>{t.equipements.en_panne}/{t.equipements.total}</b><span>Équipements en panne</span></div>
-          <div className="kpi"><b>{t.cout_total.toLocaleString("fr-FR")}</b><span>Coût total (FCFA)</span></div>
+          <div className="kpi"><b>{t.cout_total.toLocaleString("fr-FR")}</b><span>Coût total ({devise})</span></div>
           <div className="kpi"><b>{t.preventif_en_retard}</b><span>Préventif en retard</span></div>
         </div>
         <h2>Pièces sous le seuil d'alerte</h2>

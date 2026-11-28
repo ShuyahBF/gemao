@@ -11,6 +11,11 @@ signé par une **clé HMAC propre à chaque client**. FastAPI + MongoDB (Atlas) 
 - **Rôles** : `super_admin` (clients seulement, ou un client choisi via `X-Client-Id`), `admin`, `technicien`, `demandeur` (ne voit que ses demandes).
 - **Isolation** : chaque document porte `client_id` ; un utilisateur ne sort jamais de son client (testé).
 
+## Multi-pays
+Chaque client appartient à UN pays (liste déroulante, catalogue dans `backend/pays.py`, 22 pays dont Burkina Faso, Côte d'Ivoire, Mali, Sénégal, Cameroun…) qui fixe :
+l'**indicatif** (numéros saisis en local ou en international, stockés au format international pour WhatsApp), la **devise** des coûts et le **fuseau horaire** des échéances préventives.
+Ajouter un pays = une ligne dans `pays.py`. Les clients de pays différents restent étanches, avec chacun son émetteur et sa clé HMAC.
+
 ## Clés HMAC SAWALI (WhatsApp)
 Schéma identique aux autres plateformes (auRor) : `X-Emetteur`, `X-Timestamp` (secondes), `X-Signature = HMAC-SHA256(clé, "<horodatage>.<corps brut>")`.
 | Sens | Rôle de la clé du client |

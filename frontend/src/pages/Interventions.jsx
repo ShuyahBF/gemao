@@ -12,6 +12,7 @@ const STATUTS = { demande: "Demande", planifiee: "Planifiée", en_cours: "En cou
 export default function Interventions() {
   const { lignes, charger, erreur } = useListe("/interventions");
   const moi = useMoi(); const toast = useToast();
+  const devise = moi.devise;
   const [equipements, setEquipements] = useState([]);
   const [techniciens, setTechniciens] = useState([]);
   const [pieces, setPieces] = useState([]);
@@ -53,7 +54,7 @@ export default function Interventions() {
         { titre: "N°", valeur: (o) => o.numero, rendu: (o) => <b className="ref">{o.numero}</b> }, { titre: "Équipement", valeur: (o) => o.equipement_code },
         { titre: "Titre", valeur: (o) => o.titre }, { titre: "Priorité", valeur: (o) => o.priorite, rendu: (o) => <span className={`badge p-${o.priorite}`}>{o.priorite === "urgente" ? "🔥 " : ""}{o.priorite}</span> },
         { titre: "Statut", valeur: (o) => STATUTS[o.statut], rendu: (o) => <span className={`badge s-${o.statut}`}>{STATUTS[o.statut]}</span> }, { titre: "Créée le", valeur: (o) => o.cree_le, rendu: (o) => o.cree_le.slice(0, 10) },
-        { titre: "Coût (FCFA)", valeur: (o) => o.cout_total, nombre: true, rendu: (o) => o.cout_total != null ? <span className="ok-texte">{o.cout_total.toLocaleString("fr-FR")}</span> : "—" },
+        { titre: `Coût (${devise})`, valeur: (o) => o.cout_total, nombre: true, rendu: (o) => o.cout_total != null ? <span className="ok-texte">{o.cout_total.toLocaleString("fr-FR")}</span> : "—" },
         { titre: "Actions", action: true, valeur: () => null, rendu: (o) => !technique ? null : (
           <span className="actions">
             {o.statut === "demande" && <select defaultValue="" onChange={(e) => e.target.value && agir(o, "planifier", { technicien_id: e.target.value })}>
@@ -73,7 +74,7 @@ export default function Interventions() {
             <button type="button" onClick={() => cloture.piece_id && setCloture({ ...cloture, pieces: [...cloture.pieces, { piece_id: cloture.piece_id, quantite: Number(cloture.quantite) }], piece_id: "" })}>Ajouter</button>
           </div>
           {cloture.pieces.map((p, i) => <div key={i} className="puce">{pieces.find((x) => x.id === p.piece_id)?.nom} × {p.quantite}</div>)}
-          <input type="number" min="0" placeholder="Main d'œuvre (FCFA)" value={cloture.main_oeuvre} onChange={(e) => setCloture({ ...cloture, main_oeuvre: e.target.value })} />
+          <input type="number" min="0" placeholder={`Main d'œuvre (${devise})`} value={cloture.main_oeuvre} onChange={(e) => setCloture({ ...cloture, main_oeuvre: e.target.value })} />
           <div className="actions"><button className="primaire">Valider la clôture</button><button type="button" onClick={() => setCloture(null)}>Annuler</button></div>
         </form></Modal>)}
     </>

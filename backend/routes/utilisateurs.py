@@ -5,7 +5,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from db import SANS_ID, db
-from outils import client_actif, exiger, maintenant, nouvel_id
+import pays as catalogue_pays
+from outils import client_actif, exiger, maintenant, nouvel_id, pays_du_client
 from routes.auth import public
 from securite import hacher_mot_de_passe
 
@@ -31,7 +32,7 @@ async def creer(n: NouvelUtilisateur, cid: str = Depends(client_actif), _=Depend
     email = n.email.strip().lower()
     if await db.users.find_one({"email": email}):
         raise HTTPException(409, "Cet e-mail est déjà utilisé.")
-    u = {"id": nouvel_id(), "client_id": cid, "nom": n.nom.strip(), "email": email, "telephone": n.telephone,
+    u = {"id": nouvel_id(), "client_id": cid, "nom": n.nom.strip(), "email": email, "telephone": catalogue_pays.normaliser_tel(n.telephone, await pays_du_client(cid)) or None,
          "role": n.role, "mdp": hacher_mot_de_passe(n.mot_de_passe), "actif": True, "cree_le": maintenant()}
     await db.users.insert_one(dict(u))
     return public(u)
