@@ -17,6 +17,8 @@ GeMAO = GMAO multi-clients (FastAPI + MongoDB + React) ; chaque client a son ém
 ## Multi-pays (règle du propriétaire, 28/11/2026 : « GeMAO doit être aussi multi pays »)
 - Un client = un pays (`backend/pays.py` : indicatif, devise, fuseau). Numéros normalisés au format international, devise et dates locales du pays du client.
 - Nouveau pays : une ligne dans `pays.py` ; jamais de « FCFA » ni d'indicatif écrit en dur dans un écran ou une route.
+- **Numéros de téléphone (règle ancienne du propriétaire, rappelée le 28/11/2026)** : certains numéros commencent par « 0 » APRÈS l'indicatif (ex. +226 07 33 23 13).
+  Ce « 0 » est CONSERVÉ : on n'enlève jamais un zéro de tête, on ajoute seulement l'indicatif quand il manque (`normaliser_tel`, test `test_zero_apres_l_indicatif_est_conserve`).
 
 ## Version et lot (règles 1 et 2) · Nouveautés (règle 5)
 - `backend/lot.py` (LOT, VERSION `1.N`, LOT_LIBELLE) : à mettre à jour à CHAQUE déploiement ; exposé par `/api/version`.

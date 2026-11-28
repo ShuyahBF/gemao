@@ -60,3 +60,12 @@ def test_message_whatsapp_libre_borne(app_client, monde, faux_sawali):
     assert json.loads(attendre(faux_sawali)[-1]["corps"])["message"] == "Bonjour, la visite est reportée à demain."
     assert app_client.post("/api/whatsapp/test", headers=H, json={"telephone": "70 00 00 01", "texte": ""}).status_code == 422
     assert app_client.post("/api/whatsapp/test", headers=H, json={"telephone": "70 00 00 01", "texte": "x" * 1001}).status_code == 422
+
+
+def test_zero_apres_l_indicatif_est_conserve():
+    """Règle du propriétaire : certains numéros commencent par « 0 » APRÈS l'indicatif (ex. +226 07 33 23 13). Ce « 0 » n'est JAMAIS retiré."""
+    assert pays.normaliser_tel("+226 07 33 23 13", "BF") == "22607332313"
+    assert pays.normaliser_tel("22607332313", "BF") == "22607332313"
+    assert pays.normaliser_tel("07 33 23 13", "BF") == "22607332313"              # local : seul l'indicatif est ajouté
+    assert pays.normaliser_tel("00226 07 33 23 13", "BF") == "22607332313"
+    assert pays.normaliser_tel("07 33 23 13 45", "CI") == "2250733231345"          # autre pays : même principe

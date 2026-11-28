@@ -37,7 +37,7 @@ export default function Parametres() {
           </div>))}</div></>)}
       {rubrique("WhatsApp Et Clés HMAC", moi.role === "super_admin" && !session.client() ? <p className="aide">Choisissez d'abord un client dans le menu à gauche.</p> : <WhatsApp integre />)}
       {rubrique("Pays Et Devises", <>
-        <p className="aide">Le pays d'un client fixe l'indicatif des numéros WhatsApp, la devise des coûts et le fuseau horaire des échéances. Il se choisit à la création du client (menu « Clients Et Clés HMAC »).</p>
+        <p className="aide">Le pays d'un client fixe l'indicatif des numéros WhatsApp, la devise des coûts et le fuseau horaire des échéances. Il se choisit à la création du client (menu « Clients Et Clés HMAC »). Un numéro peut commencer par 0 après l'indicatif (ex. +226 07 33 23 13) : ce 0 est toujours conservé.</p>
         <Tableau lignes={pays.map((p) => ({ ...p, id: p.code }))} vide="Aucun pays." colonnes={[
           { titre: "Pays", valeur: (p) => p.nom }, { titre: "Code", valeur: (p) => p.code }, { titre: "Indicatif", valeur: (p) => Number(p.indicatif), nombre: true, rendu: (p) => `+${p.indicatif}` },
           { titre: "Devise", valeur: (p) => p.devise }, { titre: "Symbole", valeur: (p) => p.symbole }, { titre: "Fuseau horaire", valeur: (p) => p.fuseau }]} /></>)}

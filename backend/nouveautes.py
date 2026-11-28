@@ -3,6 +3,9 @@
 RUBRIQUES = ("Version Et Nouveautés", "WhatsApp Et Clés HMAC", "Pays Et Devises", "Performances")
 
 NOUVEAUTES = [
+    {"lot": "11", "titre": "Numéros avec un 0 après l'indicatif",
+     "description": "Un numéro comme +226 07 33 23 13 est conservé tel quel : GeMAO n'enlève jamais le 0 de tête, il ajoute seulement l'indicatif du pays si besoin.",
+     "date": "2026-11-28", "rubrique": "Pays Et Devises"},
     {"lot": "10", "titre": "Envoyer un message WhatsApp",
      "description": "Menu WhatsApp pour l'administrateur : choix du destinataire dans la liste des utilisateurs (ou autre numéro) et message libre.",
      "date": "2026-11-28", "rubrique": "WhatsApp Et Clés HMAC"},
