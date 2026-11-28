@@ -29,14 +29,18 @@ _transport: Optional[httpx.AsyncBaseTransport] = None   # les tests y mettent un
 _taches: Set[asyncio.Task] = set()                       # références gardées : Python n'efface pas une tâche en cours
 
 
-async def envoyer(client: dict, telephone: str, texte: str, reference: str = "") -> str:
-    """Envoie et trace. Retourne le statut. Ne lève JAMAIS d'exception."""
+async def envoyer(client: dict, telephone: str, texte: str, reference: str = "", code_otp: Optional[str] = None) -> str:
+    """Envoie et trace. Retourne le statut. Ne lève JAMAIS d'exception.
+    `code_otp` : code de CONNEXION. SAWALI l'envoie par son modèle WhatsApp « authentification » (arrive même hors de la fenêtre de 24 h).
+    Le code n'est alors JAMAIS écrit dans le journal des messages (le texte y est remplacé)."""
     s = get_settings()
     tel = catalogue_pays.normaliser_tel(telephone, client.get("pays"))   # international, selon le pays du client
     statut = "sans_numero"
     id_externe = str(uuid.uuid4())          # identifiant transmis à SAWALI : il le rappelle dans ses « statut » (remis, lu, échec)
     if tel:
         corps = {"id": id_externe, "to": f"+{tel}", "message": texte, "source": s.liluvine_wa_source}
+        if code_otp:
+            corps["code_otp"] = code_otp
         # Corps sérialisé UNE fois : c'est ce texte exact qui est signé (et renvoyé tel quel au nouvel essai)
         brut = json.dumps(corps, ensure_ascii=False, separators=(",", ":"))
         if not s.url_envoi_wa:
@@ -59,7 +63,8 @@ async def envoyer(client: dict, telephone: str, texte: str, reference: str = "")
                 statut = "envoye" if r.status_code < 400 else "echec"
                 break
     await db.wa_messages.insert_one({"id": nouvel_id(), "client_id": client["id"], "sens": "sortant", "telephone": tel,
-                                     "texte": texte, "reference": reference, "id_externe": id_externe, "statut": statut, "le": maintenant()})
+                                     "texte": "🔐 Code de connexion (non conservé)" if code_otp else texte,
+                                     "reference": reference, "id_externe": id_externe, "statut": statut, "le": maintenant()})
     return statut
 
 

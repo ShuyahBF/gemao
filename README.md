@@ -16,6 +16,11 @@ Un mot de passe n'est jamais récupérable (stocké haché, scrypt). Le super-ad
 un mot de passe TEMPORAIRE est généré, affiché une seule fois avec un bouton Copier. La personne doit en choisir un nouveau à sa prochaine connexion, ses sessions ouvertes sont fermées,
 et l'action est tracée (qui, pour qui, quand ; jamais le mot de passe). Chacun peut aussi changer le sien (« 🔑 Mon mot de passe »).
 
+## Connexion par code WhatsApp
+Page de connexion → « 📲 Se connecter par code WhatsApp » : on saisit son e-mail, GeMAO envoie un code à 6 chiffres sur le numéro WhatsApp du compte (par le modèle « authentification » de SAWALI, champ `code_otp`), on le saisit.
+Code valable 5 minutes, à usage unique, 5 essais, 1 code par minute et 5 par heure et par compte, jamais gardé en clair (empreinte salée ; texte du journal remplacé). Même réponse que le compte existe ou non.
+Il faut que le client ait WhatsApp activé et sa clé SAWALI enregistrée, et que l'utilisateur ait un numéro. Le super-administrateur garde son mot de passe.
+
 ## Multi-pays
 Chaque client appartient à UN pays (liste déroulante, catalogue dans `backend/pays.py`, 22 pays dont Burkina Faso, Côte d'Ivoire, Mali, Sénégal, Cameroun…) qui fixe :
 l'**indicatif** (numéros saisis en local ou en international, stockés au format international pour WhatsApp), la **devise** des coûts et le **fuseau horaire** des échéances préventives.

@@ -3,6 +3,9 @@
 RUBRIQUES = ("Version Et Nouveautés", "WhatsApp Et Clés HMAC", "Pays Et Devises", "Performances")
 
 NOUVEAUTES = [
+    {"lot": "13", "titre": "Connexion par code WhatsApp",
+     "description": "Sur la page de connexion : « Se connecter par code WhatsApp ». Code à 6 chiffres, valable 5 minutes, envoyé sur le numéro du compte par le modèle d'authentification de SAWALI.",
+     "date": "2026-11-28", "rubrique": "WhatsApp Et Clés HMAC"},
     {"lot": "12", "titre": "Adresse SAWALI par défaut",
      "description": "L'adresse d'envoi WhatsApp de SAWALI est connue par défaut : plus besoin de la saisir, et plus de statut « Passerelle non configurée ».",
      "date": "2026-11-28", "rubrique": "WhatsApp Et Clés HMAC"},

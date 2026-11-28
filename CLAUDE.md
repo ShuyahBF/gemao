@@ -38,6 +38,10 @@ GeMAO = GMAO multi-clients (FastAPI + MongoDB + React) ; chaque client a son ém
 - Une clé par client, chiffrée en base (`CLE_MAITRE` à conserver), jamais renvoyée. La clé est GÉNÉRÉE PAR SAWALI (« Ajouter (génère la clé) ») : GeMAO la reçoit
   (fenêtre « Raccordement SAWALI »). Retour de SAWALI : `POST /api/webhooks/sawali/<code client>`, en-tête `X-Emetteur: sawali`, corps `reponse` / `statut` / `desinscription`.
 
+## Connexion par code WhatsApp (règle du propriétaire, 28/11/2026 : « go pour le code WhatsApp »)
+- `backend/codes_connexion.py` + `routes/auth.py` (`/auth/code-wa/demander`, `/auth/code-wa/verifier`). Le code n'est JAMAIS gardé en clair ni journalisé ; réponse identique que le compte existe ou non ; envoi en arrière-plan.
+- Suite prévue (même méthode que SAWALI) : compte Google, puis clés d'accès / biométrie (WebAuthn, nom de domaine définitif nécessaire).
+
 ## Interface
 - Tableaux (règles 3, 19, 24) : nombres à DROITE ; survol bleu clair `rgba(56,189,248,.16)` ; sélection `#f6a35b` + police `#0A1E3D` ; TOUTES les colonnes de
   données triables (▲ ▼ ⇅, vides en dernier) ; plus de 30 lignes = défilement avec en-tête fixe.

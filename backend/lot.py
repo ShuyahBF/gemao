@@ -4,6 +4,6 @@ LOT = numéro de la PR fusionnée ; à mettre à jour à CHAQUE déploiement (ce
 du service Render, qui ne redéploie un `rootDir` que si un fichier de son dossier change).
 VERSION = compteur de déploiements « 1.N » : +1 à chaque déploiement.
 Une nouveauté portant le MÊME numéro de lot doit exister dans nouveautes.py (test test_regle_nouveautes)."""
-LOT = "12"
-VERSION = "1.12"
-LOT_LIBELLE = "Adresse d'envoi SAWALI par défaut (plus de passerelle non configurée)"
+LOT = "13"
+VERSION = "1.13"
+LOT_LIBELLE = "Connexion par code WhatsApp"
