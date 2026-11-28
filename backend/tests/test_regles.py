@@ -102,3 +102,10 @@ async def test_presence_sawali_signal_sans_secret():
     corps = json.loads(envoyes[0].content)
     assert corps["application"] == "GeMAO" and corps["version"] == lot.VERSION and corps["machine"]
     assert "cle" not in json.dumps(corps).lower() and "token" not in json.dumps(corps).lower()
+
+
+def test_mongo_url_manquante_message_clair():
+    """Sans MONGO_URL, le démarrage échoue avec un message explicite (et non « No module named mongomock_motor »)."""
+    import db
+    with pytest.raises(RuntimeError, match="MONGO_URL manquante"):
+        db._client("")

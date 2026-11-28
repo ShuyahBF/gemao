@@ -3,6 +3,9 @@
 RUBRIQUES = ("Version Et Nouveautés", "WhatsApp Et Clés HMAC", "Pays Et Devises", "Performances")
 
 NOUVEAUTES = [
+    {"lot": "5", "titre": "Démarrage plus clair",
+     "description": "Si MONGO_URL n'est pas saisie, l'API le dit clairement au démarrage au lieu d'une erreur obscure.",
+     "date": "2026-11-28", "rubrique": "Version Et Nouveautés"},
     {"lot": "4", "titre": "Deux services Render",
      "description": "L'API et le site sont de nouveau deux services séparés (offre Render Pro, services illimités).",
      "date": "2026-11-28", "rubrique": "Version Et Nouveautés"},

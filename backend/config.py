@@ -12,8 +12,8 @@ from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
-    # --- Base MongoDB Atlas (SECRET). « mongomock:// » = base en mémoire (tests uniquement) ---
-    mongo_url: str = "mongomock://"
+    # --- Base MongoDB Atlas (SECRET, OBLIGATOIRE en production). « mongomock:// » = base en mémoire (tests uniquement) ---
+    mongo_url: str = ""
     mongo_db_name: str = "gemao"
     mongo_collection_prefix: str = "gmao_"
 

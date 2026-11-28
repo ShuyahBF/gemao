@@ -21,6 +21,9 @@ class BaseAvecPrefixe:
 
 
 def _client(url: str):
+    if not url.strip():
+        # Message clair plutôt qu'une erreur obscure : sur Render, saisir MONGO_URL (chaîne Atlas mongodb+srv://…) dans les variables du service
+        raise RuntimeError("MONGO_URL manquante : saisissez la chaîne de connexion MongoDB Atlas dans les variables d'environnement du service.")
     if url.startswith("mongomock://"):
         from mongomock_motor import AsyncMongoMockClient
         return AsyncMongoMockClient()
