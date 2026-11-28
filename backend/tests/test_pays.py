@@ -50,3 +50,13 @@ def test_client_ivoirien_numeros_devise_et_whatsapp(app_client, monde, faux_sawa
 def test_filtre_par_pays_dans_la_liste_des_clients(app_client, monde):
     liste = app_client.get("/api/clients", headers=entete(monde["root"])).json()
     assert {c["pays"] for c in liste} >= {"BF"} and all("pays" in c and "devise" in c for c in liste)
+
+
+def test_message_whatsapp_libre_borne(app_client, monde, faux_sawali):
+    """Message libre : texte transmis tel quel (1000 caractères au plus), vide refusé."""
+    H = entete(monde["Alpha"]["jeton"])
+    faux_sawali.clear()
+    assert app_client.post("/api/whatsapp/test", headers=H, json={"telephone": "70 00 00 01", "texte": "Bonjour, la visite est reportée à demain."}).json()["statut"] == "envoye"
+    assert json.loads(attendre(faux_sawali)[-1]["corps"])["message"] == "Bonjour, la visite est reportée à demain."
+    assert app_client.post("/api/whatsapp/test", headers=H, json={"telephone": "70 00 00 01", "texte": ""}).status_code == 422
+    assert app_client.post("/api/whatsapp/test", headers=H, json={"telephone": "70 00 00 01", "texte": "x" * 1001}).status_code == 422

@@ -28,7 +28,7 @@ const MENU = [
   ["/stock", "pièces et stock", ["admin", "technicien"]],
   ["/preventif", "maintenance préventive", ["admin", "technicien"]],
   ["/utilisateurs", "utilisateurs", ["admin"]],
-  ["/whatsapp", "WhatsApp", ["technicien"]],
+  ["/whatsapp", "WhatsApp", ["admin", "technicien"]],
   ["/parametres", "paramètres", ["admin"]],
   ["/clients", "clients et clés HMAC", ["super_admin"]],
 ];

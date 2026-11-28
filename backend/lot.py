@@ -4,6 +4,6 @@ LOT = numéro de la PR fusionnée ; à mettre à jour à CHAQUE déploiement (ce
 du service Render, qui ne redéploie un `rootDir` que si un fichier de son dossier change).
 VERSION = compteur de déploiements « 1.N » : +1 à chaque déploiement.
 Une nouveauté portant le MÊME numéro de lot doit exister dans nouveautes.py (test test_regle_nouveautes)."""
-LOT = "9"
-VERSION = "1.9"
-LOT_LIBELLE = "Mot de passe perdu : réinitialisation avec mot de passe temporaire"
+LOT = "10"
+VERSION = "1.10"
+LOT_LIBELLE = "WhatsApp : message libre, destinataire choisi dans la liste, menu pour l'administrateur"

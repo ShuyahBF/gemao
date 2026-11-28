@@ -3,6 +3,9 @@
 RUBRIQUES = ("Version Et Nouveautés", "WhatsApp Et Clés HMAC", "Pays Et Devises", "Performances")
 
 NOUVEAUTES = [
+    {"lot": "10", "titre": "Envoyer un message WhatsApp",
+     "description": "Menu WhatsApp pour l'administrateur : choix du destinataire dans la liste des utilisateurs (ou autre numéro) et message libre.",
+     "date": "2026-11-28", "rubrique": "WhatsApp Et Clés HMAC"},
     {"lot": "9", "titre": "Mot de passe perdu",
      "description": "Le super-administrateur ou l'administrateur du client réinitialise le mot de passe d'un utilisateur (mot de passe temporaire à copier, changement obligatoire, anciennes sessions fermées).",
      "date": "2026-11-28", "rubrique": "Version Et Nouveautés"},

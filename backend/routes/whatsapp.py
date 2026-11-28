@@ -15,7 +15,7 @@ import re
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 
 import hmac_sawali
@@ -30,7 +30,7 @@ AIDE = "GeMAO : pour signaler une panne, envoyez « PANNE <code équipement> <de
 
 class Essai(BaseModel):
     telephone: str
-    texte: str = "Message d'essai GeMAO."
+    texte: str = Field(default="Message d'essai GeMAO.", min_length=1, max_length=1000)   # message libre (1000 caractères au plus)
 
 
 @router.get("/whatsapp/messages")
