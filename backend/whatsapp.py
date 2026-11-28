@@ -39,7 +39,7 @@ async def envoyer(client: dict, telephone: str, texte: str, reference: str = "")
         corps = {"id": id_externe, "to": f"+{tel}", "message": texte, "source": s.liluvine_wa_source}
         # Corps sérialisé UNE fois : c'est ce texte exact qui est signé (et renvoyé tel quel au nouvel essai)
         brut = json.dumps(corps, ensure_ascii=False, separators=(",", ":"))
-        if not s.liluvine_wa_url.strip():
+        if not s.url_envoi_wa:
             statut = "non_configure"
         else:
             statut = "echec"
@@ -50,7 +50,7 @@ async def envoyer(client: dict, telephone: str, texte: str, reference: str = "")
                     break
                 try:
                     async with httpx.AsyncClient(timeout=s.sawali_delai_secondes, transport=_transport) as c:
-                        r = await c.post(s.liluvine_wa_url.strip(), content=brut.encode("utf-8"), headers=entetes)
+                        r = await c.post(s.url_envoi_wa, content=brut.encode("utf-8"), headers=entetes)
                 except httpx.HTTPError as exc:
                     log.warning("WhatsApp : erreur réseau (%s)", type(exc).__name__)
                     continue

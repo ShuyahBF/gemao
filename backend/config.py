@@ -11,6 +11,9 @@ from typing import List
 from pydantic_settings import BaseSettings
 
 
+URL_SAWALI_PAR_DEFAUT = "https://api.sawalismartsystems.com/api/webhook/liluvine-send"
+
+
 class Settings(BaseSettings):
     # --- Base MongoDB Atlas (SECRET, OBLIGATOIRE en production). « mongomock:// » = base en mémoire (tests uniquement) ---
     mongo_url: str = ""
@@ -27,7 +30,8 @@ class Settings(BaseSettings):
     admin_password: str = ""
 
     # --- Passerelle SAWALI : « Transmission WA Universelle » (même protocole que ZandGo et auRor) ---
-    # Adresse complète de la route d'envoi de SAWALI. La clé HMAC et l'émetteur sont PAR CLIENT (base de données).
+    # Adresse complète de la route d'envoi de SAWALI (non secrète : la même que pour ZandGo). Vide ou absente = adresse par défaut.
+    # La clé HMAC et l'émetteur sont PAR CLIENT (base de données).
     liluvine_wa_url: str = ""
     liluvine_wa_source: str = "GeMAO"             # champ « source » du message (provenance affichée chez SAWALI)
     sawali_delai_secondes: int = 8
@@ -39,6 +43,11 @@ class Settings(BaseSettings):
 
     # --- Site (CORS) ---
     frontend_origin: str = "http://localhost:5173"
+
+    @property
+    def url_envoi_wa(self) -> str:
+        """Adresse d'envoi WhatsApp de SAWALI : la variable si elle contient quelque chose, sinon l'adresse par défaut."""
+        return (self.liluvine_wa_url or "").strip() or URL_SAWALI_PAR_DEFAUT
 
     @property
     def frontend_origins(self) -> List[str]:

@@ -3,6 +3,9 @@
 RUBRIQUES = ("Version Et Nouveautés", "WhatsApp Et Clés HMAC", "Pays Et Devises", "Performances")
 
 NOUVEAUTES = [
+    {"lot": "12", "titre": "Adresse SAWALI par défaut",
+     "description": "L'adresse d'envoi WhatsApp de SAWALI est connue par défaut : plus besoin de la saisir, et plus de statut « Passerelle non configurée ».",
+     "date": "2026-11-28", "rubrique": "WhatsApp Et Clés HMAC"},
     {"lot": "11", "titre": "Numéros avec un 0 après l'indicatif",
      "description": "Un numéro comme +226 07 33 23 13 est conservé tel quel : GeMAO n'enlève jamais le 0 de tête, il ajoute seulement l'indicatif du pays si besoin.",
      "date": "2026-11-28", "rubrique": "Pays Et Devises"},

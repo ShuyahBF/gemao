@@ -109,3 +109,12 @@ def test_mongo_url_manquante_message_clair():
     import db
     with pytest.raises(RuntimeError, match="MONGO_URL manquante"):
         db._client("")
+
+
+def test_adresse_sawali_par_defaut():
+    """Variable absente, vide ou blanche : l'adresse d'envoi de SAWALI par défaut est utilisée ; une valeur saisie l'emporte."""
+    from config import Settings, URL_SAWALI_PAR_DEFAUT
+    assert URL_SAWALI_PAR_DEFAUT == "https://api.sawalismartsystems.com/api/webhook/liluvine-send"
+    assert Settings(liluvine_wa_url="").url_envoi_wa == URL_SAWALI_PAR_DEFAUT
+    assert Settings(liluvine_wa_url="   ").url_envoi_wa == URL_SAWALI_PAR_DEFAUT
+    assert Settings(liluvine_wa_url=" https://autre.test/wa ").url_envoi_wa == "https://autre.test/wa"
