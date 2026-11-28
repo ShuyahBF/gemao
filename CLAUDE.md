@@ -63,3 +63,13 @@ GeMAO = GMAO multi-clients (FastAPI + MongoDB + React) ; chaque client a son ém
 ## Accès aux dépôts (règle permanente du propriétaire, 28/11/2026 : « autorise l'accès en écriture à ShuyahBF/gemao. J'en fais une règle permanente »)
 - L'accès EN ÉCRITURE à `ShuyahBF/gemao` est AUTORISÉ de façon permanente : attacher le dépôt avec `add_repo` (accès « push »), cloner une fois,
   puis `register_repo_root`, sans redemander l'autorisation au propriétaire. Cette autorisation vaut pour ce dépôt, pas pour les autres.
+
+## Graphe de connaissances Graphify : le consulter AVANT de répondre (règle du propriétaire, 28/11/2026 : « ajoute la règle aux CLAUDE.md »)
+- Avant de répondre à une question sur un projet ou de modifier son code : lire d'abord `graphify-out/GRAPH_REPORT.md` du dépôt s'il existe
+  (modules principaux, liens entre fichiers, communautés), puis, si `graphify-out/graph.json` est présent, interroger le graphe
+  (`graphify query "<question>"`, `graphify path "A" "B"`, `graphify explain "X"`). Ensuite seulement, chercher dans les fichiers.
+- Dépôt sans dossier `graphify-out/` : les graphes PUBLICS sont dans `ShuyahBF/Claude`, dossier `extensions et performances/graphify/graphes/<dépôt>/` ;
+  les graphes PRIVÉS (ZandGo, Aizenta, Loois, Déplacés internes, DentalCare, e-Kol) sont dans Google Drive, dossier « Graphes ShuyahBF (privés) »
+  (`<dépôt>-GRAPH_REPORT.md` et `<dépôt>-graph.json.gz`).
+- Un graphe peut être en retard sur le code : en cas de doute, vérifier dans le code et le dire ; après un gros changement, proposer `graphify update`.
+- Jamais de secret dans un graphe ou un rapport ; un graphe de dépôt privé n'est jamais publié dans un dépôt public.
