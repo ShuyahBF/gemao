@@ -31,8 +31,10 @@ Schéma identique aux autres plateformes (auRor) : `X-Emetteur`, `X-Timestamp` (
 2. Noter la clé affichée ; dans SAWALI, déclarer l'émetteur `gemao-alpha` avec cette clé, et pointer son webhook vers `https://<api>/api/webhooks/sawali`.
 3. Admin du client → « WhatsApp » → « Envoyer un essai » : le statut doit être « Envoyé ».
 
-## Déploiement Render
-`render.yaml` (Blueprint). Secrets à saisir : `MONGO_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `LILUVINE_WA_URL`, `FRONTEND_ORIGIN` (+ `VITE_API_URL` côté site).
+## Déploiement Render (un seul service)
+`render.yaml` (Blueprint) : UN service `gemao` en Docker. Le `Dockerfile` compile le site (Node) puis l'API Python le sert elle-même (`backend/site_statique.py`) :
+un seul emplacement dans l'espace de travail, un seul domaine, aucun réglage CORS.
+Secrets à saisir : `MONGO_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `LILUVINE_WA_URL` (`JWT_SECRET` et `CLE_MAITRE` sont générés par Render).
 **Conserver `CLE_MAITRE`** : sans elle, les clés HMAC enregistrées ne se déchiffrent plus (il faudrait les renouveler).
 
 ## Lancer en local

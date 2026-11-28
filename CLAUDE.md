@@ -14,6 +14,9 @@ GeMAO = GMAO multi-clients (FastAPI + MongoDB + React) ; chaque client a son ém
 - Un client = un pays (`backend/pays.py` : indicatif, devise, fuseau). Numéros normalisés au format international, devise et dates locales du pays du client.
 - Nouveau pays : une ligne dans `pays.py` ; jamais de « FCFA » ni d'indicatif écrit en dur dans un écran ou une route.
 
+## Déploiement (règle du propriétaire, 28/11/2026 : l'espace de travail Render est plein, 25 services)
+- GeMAO tient dans UN SEUL service Render (Docker : l'API sert aussi le site compilé). Ne pas recréer de service séparé pour le site.
+
 ## Version et lot (règles 1 et 2) · Nouveautés (règle 5)
 - `backend/lot.py` (LOT, VERSION `1.N`, LOT_LIBELLE) : à mettre à jour à CHAQUE déploiement ; exposé par `/api/version`.
 - Affichage : connexion et portail « Version X · déployée le JJ/MM/AAAA HH:MM » ; Paramètres « Version X · Lot N · commit · déployée le … ».

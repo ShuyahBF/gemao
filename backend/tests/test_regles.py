@@ -102,3 +102,29 @@ async def test_presence_sawali_signal_sans_secret():
     corps = json.loads(envoyes[0].content)
     assert corps["application"] == "GeMAO" and corps["version"] == lot.VERSION and corps["machine"]
     assert "cle" not in json.dumps(corps).lower() and "token" not in json.dumps(corps).lower()
+
+
+def test_site_servi_par_l_api(tmp_path):
+    """Un seul service : le site compilé est servi par l'API ; /api inconnu reste une erreur 404 JSON ; pas de sortie du dossier."""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from site_statique import monter_site
+
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "index.html").write_text("<html>GeMAO</html>")
+    (tmp_path / "assets" / "app.js").write_text("console.log(1)")
+    (tmp_path.parent / "secret.txt").write_text("confidentiel")
+    app = FastAPI()
+
+    @app.get("/api/health")
+    async def sante():
+        return {"ok": True}
+
+    assert monter_site(app, str(tmp_path)) and not monter_site(FastAPI(), "")
+    c = TestClient(app)
+    assert c.get("/api/health").json() == {"ok": True}
+    assert "GeMAO" in c.get("/").text and "GeMAO" in c.get("/interventions").text      # routes React -> index.html
+    assert c.get("/assets/app.js").text == "console.log(1)"
+    r = c.get("/api/inconnu")
+    assert r.status_code == 404 and r.headers["content-type"].startswith("application/json")
+    assert "confidentiel" not in c.get("/../secret.txt").text and "confidentiel" not in c.get("/%2e%2e/secret.txt").text
