@@ -3,6 +3,7 @@
 Chaque client a son émetteur SAWALI (X-Emetteur) et sa clé HMAC : créée avec le client, visible UNE seule
 fois, remplaçable par rotation. Les données de chaque client sont isolées (toutes les collections portent client_id).
 """
+import re
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -26,6 +27,19 @@ class NouveauClient(BaseModel):
     admin_email: str
     admin_mot_de_passe: str = Field(min_length=8)
     admin_telephone: Optional[str] = None
+    cle_hmac: Optional[str] = None        # clé GÉNÉRÉE PAR SAWALI pour cet émetteur ; vide = GeMAO en génère une
+
+
+def cle_valide(cle: Optional[str]) -> str:
+    """Clé collée depuis SAWALI : espaces de bord retirés, 16 caractères au moins, sans espace ni retour à la ligne."""
+    c = (cle or "").strip()
+    if len(c) < 16 or re.search(r"\s", c):
+        raise HTTPException(400, "Clé HMAC invalide : copiez-la telle quelle depuis SAWALI (16 caractères au moins, sans espace).")
+    return c
+
+
+class CleSawali(BaseModel):
+    cle: str
 
 
 class ModifClient(BaseModel):
@@ -56,15 +70,18 @@ async def creer(n: NouveauClient):
         raise HTTPException(409, "Ce code client existe déjà.")
     if await db.users.find_one({"email": n.admin_email.strip().lower()}):
         raise HTTPException(409, "Cet e-mail est déjà utilisé.")
-    cle = hmac_sawali.generer_cle()
+    fournie = cle_valide(n.cle_hmac) if (n.cle_hmac or "").strip() else None
+    cle = fournie or hmac_sawali.generer_cle()
     client = {"id": nouvel_id(), "nom": n.nom.strip(), "code": code, "pays": n.pays.upper(), "emetteur": (n.emetteur or f"gemao-{code}"),
               "actif": True, "wa_actif": True, "cree_le": maintenant(), **hmac_sawali.champs_cle(cle)}
     await db.clients.insert_one(dict(client))
     await db.users.insert_one({"id": nouvel_id(), "client_id": client["id"], "nom": n.admin_nom.strip(),
                                "email": n.admin_email.strip().lower(), "telephone": catalogue_pays.normaliser_tel(n.admin_telephone, n.pays) or None, "role": "admin",
                                "mdp": hacher_mot_de_passe(n.admin_mot_de_passe), "actif": True, "cree_le": maintenant()})
-    # La clé en clair n'apparaît QUE dans cette réponse
-    return {**vue(client), "cle_hmac": cle,
+    if fournie:     # clé venue de SAWALI : rien à noter, on ne la renvoie pas
+        return {**vue(client), "cle_fournie": True, "url_retour": f"/webhooks/sawali/{code}"}
+    # La clé générée par GeMAO n'apparaît QUE dans cette réponse
+    return {**vue(client), "cle_hmac": cle, "url_retour": f"/webhooks/sawali/{code}",
             "avertissement": "Notez cette clé maintenant : elle ne sera plus jamais affichée. Saisissez-la dans SAWALI (émetteur ci-dessus)."}
 
 
@@ -74,6 +91,16 @@ async def modifier(cid: str, m: ModifClient):
     if not champs:
         raise HTTPException(400, "Rien à modifier.")
     r = await db.clients.find_one_and_update({"id": cid}, {"$set": champs}, projection=SANS_ID, return_document=True)
+    if not r:
+        raise HTTPException(404, "Client introuvable.")
+    return vue(r)
+
+
+@router.put("/{cid}/cle-hmac")
+async def saisir_cle(cid: str, c: CleSawali):
+    """Enregistre la clé HMAC GÉNÉRÉE PAR SAWALI pour l'émetteur de ce client (chiffrée en base, jamais renvoyée)."""
+    r = await db.clients.find_one_and_update({"id": cid}, {"$set": hmac_sawali.champs_cle(cle_valide(c.cle))},
+                                             projection=SANS_ID, return_document=True)
     if not r:
         raise HTTPException(404, "Client introuvable.")
     return vue(r)

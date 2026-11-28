@@ -2,12 +2,14 @@
 
   - GET  /whatsapp/messages          : journal des messages du client (entrants et sortants) ;
   - POST /whatsapp/test              : message d'essai (vérifie la clé HMAC du client de bout en bout) ;
-  - POST /webhooks/sawali            : WEBHOOK ENTRANT public, sans session — authentifié UNIQUEMENT par la signature
-                                       HMAC du client (en-têtes X-Emetteur, X-Timestamp, X-Signature).
+  - POST /webhooks/sawali/{code}     : WEBHOOK DE RETOUR de SAWALI (« URL de retour » de l'émetteur), public, sans session —
+    (ou /webhooks/sawali)              authentifié UNIQUEMENT par la signature HMAC avec la clé du client (X-Timestamp, X-Signature ;
+                                       X-Emetteur vaut « sawali »). Corps : type « reponse », « statut » ou « desinscription ».
 
 Message entrant : « PANNE <code équipement> <description> » envoyé par le numéro d'un utilisateur du client
 crée une demande d'intervention ; la réponse WhatsApp donne le numéro d'OT. Tout autre texte reçoit l'aide.
 """
+import hashlib
 import json
 import re
 from typing import Optional
@@ -43,20 +45,50 @@ async def essai(e: Essai, cid: str = Depends(client_actif), _=Depends(exiger("ad
     return {"statut": await whatsapp.envoyer(client, e.telephone, e.texte, "essai")}
 
 
+STATUTS_SAWALI = {"sent": "envoye", "delivered": "remis", "read": "lu", "failed": "echec"}
+
+
+async def _client_du_webhook(code: Optional[str], brut: str, entetes) -> Optional[dict]:
+    """Identifie le client d'un retour SAWALI. SAWALI envoie « X-Emetteur: sawali » (jamais le code du client) :
+      - URL avec code (/webhooks/sawali/<code>) : on contrôle la signature avec la clé de CE client ;
+      - URL sans code : on cherche le client dont la clé valide la signature (clés distinctes par client).
+    Retourne None si rien ne correspond (même réponse 401 : on ne révèle ni l'existence d'un code ni la cause)."""
+    ts, sig = entetes.get("x-timestamp", ""), entetes.get("x-signature", "")
+    filtre = {"actif": True, "cle_hmac_chiffree": {"$exists": True}}
+    if code:
+        filtre["code"] = code
+    async for c in db.clients.find(filtre, SANS_ID).limit(500):
+        if hmac_sawali.verifier(c, ts, sig, brut):
+            return c
+    return None
+
+
+@router.post("/webhooks/sawali/{code}")
 @router.post("/webhooks/sawali")
-async def webhook(request: Request):
+async def webhook(request: Request, code: Optional[str] = None):
     brut = (await request.body()).decode("utf-8", "replace")        # le corps BRUT est signé : on ne le reformate pas
-    emetteur = request.headers.get("x-emetteur", "")
-    client = await db.clients.find_one({"emetteur": emetteur, "actif": True}, SANS_ID) if emetteur else None
-    # Même réponse pour « émetteur inconnu » et « signature fausse » : on ne révèle rien
-    if not client or not hmac_sawali.verifier(client, request.headers.get("x-timestamp", ""),
-                                              request.headers.get("x-signature", ""), brut):
+    client = await _client_du_webhook(code, brut, request.headers)
+    if not client:
         raise HTTPException(401, "Signature invalide.")
     try:
         msg = json.loads(brut)
-        de, texte, mid = chiffres(msg["de"]), str(msg.get("message", "")).strip(), str(msg["id"])
+        type_msg = str(msg.get("type", ""))
     except Exception:  # noqa: BLE001
-        raise HTTPException(400, "Corps invalide : « id », « de » et « message » attendus.")
+        raise HTTPException(400, "Corps JSON invalide.")
+    if type_msg == "statut":                      # envoyé / remis / lu / échec d'un message que GeMAO a transmis
+        await db.wa_messages.update_one({"client_id": client["id"], "id_externe": str(msg.get("id", ""))},
+                                        {"$set": {"statut": STATUTS_SAWALI.get(str(msg.get("statut")), str(msg.get("statut"))),
+                                                  "statut_le": maintenant(), **({"erreur": msg["erreur"]} if msg.get("erreur") else {})}})
+        return {"ok": True}
+    if type_msg == "desinscription":              # la personne a répondu STOP : SAWALI n'enverra plus rien, on le trace
+        await db.wa_messages.insert_one({"id": nouvel_id(), "client_id": client["id"], "sens": "entrant", "telephone": chiffres(msg.get("de")),
+                                         "texte": "STOP (désinscription)", "reference": "", "statut": "desinscrit", "le": maintenant()})
+        return {"ok": True}
+    if type_msg != "reponse":
+        return {"ok": True, "ignore": type_msg or "sans type"}   # type inconnu : accusé de réception, rien à faire
+    de, texte = chiffres(msg.get("de")), str(msg.get("texte", "")).strip()
+    # Identifiant anti-rejeu : celui de WhatsApp, sinon empreinte (numéro, date, texte)
+    mid = str(msg.get("message_id") or hashlib.sha256(f"{de}|{msg.get('date')}|{texte}".encode()).hexdigest())
     try:
         await db.wa_vus.insert_one({"client_id": client["id"], "message_id": mid, "le": maintenant()})
     except DuplicateKeyError:

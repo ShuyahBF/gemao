@@ -17,19 +17,21 @@ l'**indicatif** (numéros saisis en local ou en international, stockés au forma
 Ajouter un pays = une ligne dans `pays.py`. Les clients de pays différents restent étanches, avec chacun son émetteur et sa clé HMAC.
 
 ## Clés HMAC SAWALI (WhatsApp)
-Schéma identique aux autres plateformes (auRor) : `X-Emetteur`, `X-Timestamp` (secondes), `X-Signature = HMAC-SHA256(clé, "<horodatage>.<corps brut>")`.
-| Sens | Rôle de la clé du client |
+Protocole de la « Transmission WA Universelle » de SAWALI (comme ZandGo). **La clé HMAC de chaque émetteur est GÉNÉRÉE PAR SAWALI** (bouton « Ajouter (génère la clé) ») :
+GeMAO la reçoit (champ à la création du client, ou fenêtre « Raccordement SAWALI »), la chiffre en base et ne la renvoie jamais.
+| Sens | Détail |
 |---|---|
-| **Sortant** GeMAO → SAWALI (`POST {LILUVINE_WA_URL}`, corps `{"id","to":"+226…","message","source"}`, un nouvel essai sur 5xx, même `id`) | signe l'envoi (technicien prévenu à l'affectation, demandeur à la clôture) |
-| **Entrant** SAWALI → GeMAO (`POST /api/webhooks/sawali`, corps `{"id","de","message"}` — à confirmer côté SAWALI) | vérifie la signature : émetteur connu, horodatage < 5 min, comparaison en temps constant, rejeu de `id` ignoré |
+| **Sortant** GeMAO → SAWALI | `POST {LILUVINE_WA_URL}`, corps `{"id","to":"+226…","message","source"}`, en-têtes `X-Emetteur` (= code de l'émetteur dans SAWALI), `X-Timestamp`, `X-Signature = HMAC-SHA256(clé, "<horodatage>.<corps brut>")` ; un nouvel essai sur 5xx (même `id`) |
+| **Retour** SAWALI → GeMAO | `POST /api/webhooks/sawali/<code client>` (« URL de retour » de l'émetteur dans SAWALI ; l'URL sans code fonctionne aussi). En-têtes `X-Emetteur: sawali`, `X-Timestamp`, `X-Signature` (même clé). Corps `type` = `reponse` (message reçu), `statut` (envoyé / remis / lu / échec) ou `desinscription` (STOP) |
+- Contrôles du retour : signature, horodatage < 5 min, rejeu ignoré (identifiant WhatsApp), même réponse 401 pour tout refus.
+- SAWALI ne relaie une réponse que dans les **72 h** qui suivent un message de la plateforme : « PANNE <code équipement> <description> » doit répondre à un message de GeMAO.
 
-- La clé (256 bits) n'est **montrée qu'une fois** à la création / rotation ; en base elle est **chiffrée** (Fernet, `CLE_MAITRE`) avec une empreinte de 8 caractères.
-- Message WhatsApp entrant : `PANNE <code équipement> <description>` depuis le numéro d'un utilisateur du client crée une intervention et répond avec son numéro.
-
-## Activer un nouveau client (ex. Alpha)
-1. Super-admin → « Clients Et Clés HMAC » → créer le client (l'émetteur par défaut est `gemao-alpha`).
-2. Noter la clé affichée ; dans SAWALI, déclarer l'émetteur `gemao-alpha` avec cette clé, et pointer son webhook vers `https://<api>/api/webhooks/sawali`.
-3. Admin du client → « WhatsApp » → « Envoyer un essai » : le statut doit être « Envoyé ».
+## Activer un nouveau client (ex. « Alpha Centaury »)
+1. GeMAO → super-admin → « Clients Et Clés HMAC » → créer le client avec son pays (l'émetteur par défaut est `gemao-alpha-centaury`).
+2. Bouton « 🔗 Raccordement SAWALI » : la fenêtre donne le **code** de l'émetteur et l'**URL de retour** à copier.
+3. SAWALI → Transmission WA Universelle → Émetteurs : ajouter l'émetteur avec ce code et cette URL de retour (« Ajouter (génère la clé) »), puis copier la clé générée.
+4. GeMAO → même fenêtre → coller la clé → « Enregistrer la clé ».
+5. Admin du client → Paramètres → « WhatsApp Et Clés HMAC » → « Envoyer un essai » : le statut doit passer à « Envoyé » puis « Remis ».
 
 ## Déploiement Render
 `render.yaml` (Blueprint). Secrets à saisir : `MONGO_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `LILUVINE_WA_URL`, `FRONTEND_ORIGIN` (+ `VITE_API_URL` côté site).
@@ -43,8 +45,7 @@ cd frontend && npm install && npm run dev && npm test
 ```
 
 ## À confirmer côté SAWALI
-Le protocole d'envoi est celui de la « Transmission WA Universelle » déjà utilisée par ZandGo (URL, corps, signature, nouvel essai).
-Reste à confirmer : le **webhook entrant** (`/api/webhooks/sawali`, corps `{"id","de","message"}`) et l'enregistrement d'un émetteur par client (`gemao-<code>`) dans SAWALI.
+Reste à vérifier en réel : un message de statut « remis » et une réponse « PANNE … » reçus par l'URL de retour.
 
 ## Règles du propriétaire appliquées
 Voir `CLAUDE.md` : version/lot (`backend/lot.py`), nouveautés (`backend/nouveautes.py`), présence SAWALI, mesure des appels lents,

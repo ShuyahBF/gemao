@@ -8,9 +8,16 @@ from conftest import attendre, connecter, entete
 
 
 def signer_webhook(cle, emetteur, corps, ts=None):
+    """Retour SAWALI : en-tête X-Emetteur = « sawali » (jamais le code du client), signature HMAC avec la clé du client."""
     ts = str(ts or int(time.time()))
     sig = hmac.new(cle.encode(), f"{ts}.{corps}".encode(), hashlib.sha256).hexdigest()
-    return {"X-Emetteur": emetteur, "X-Timestamp": ts, "X-Signature": sig, "Content-Type": "application/json"}
+    return {"X-Emetteur": "sawali", "X-Timestamp": ts, "X-Signature": sig, "Content-Type": "application/json"}
+
+
+def reponse(mid, de, texte):
+    """Corps « reponse » tel que SAWALI l'envoie à l'URL de retour."""
+    return json.dumps({"type": "reponse", "id_origine": "x", "de": de, "texte": texte, "media": None,
+                       "date": "2026-11-28T10:00:00+00:00", "message_id": mid}, ensure_ascii=False)
 
 
 def test_cle_hmac_montree_une_seule_fois(app_client, monde):
@@ -29,7 +36,7 @@ def test_rotation_invalide_ancienne_cle(app_client, monde, faux_sawali):
     r = app_client.post(f"/api/clients/{z['client']['id']}/rotation-cle", headers=entete(monde["root"]))
     z["cle"] = r.json()["cle_hmac"]
     assert z["cle"] != vieille
-    corps = json.dumps({"id": "r1", "de": "22670000001", "message": "bonjour"})
+    corps = reponse("r1", "+22670000001", "bonjour")
     h = signer_webhook(vieille, z["client"]["emetteur"], corps)
     assert app_client.post("/api/webhooks/sawali", content=corps, headers=h).status_code == 401
 
@@ -92,7 +99,7 @@ def test_intervention_cloture_stock_et_whatsapp(app_client, monde, faux_sawali):
 def test_webhook_whatsapp_cree_une_panne(app_client, monde, faux_sawali):
     z = monde["Alpha"]
     H = entete(z["jeton"])
-    corps = json.dumps({"id": "wamid-1", "de": "+226 70 00 00 01", "message": "PANNE gen-1 Fuite d'huile"})
+    corps = reponse("wamid-1", "+22670000001", "PANNE gen-1 Fuite d'huile")
     h = signer_webhook(z["cle"], z["client"]["emetteur"], corps)
     faux_sawali.clear()
     r = app_client.post("/api/webhooks/sawali", content=corps, headers=h)
@@ -107,10 +114,10 @@ def test_webhook_whatsapp_cree_une_panne(app_client, monde, faux_sawali):
 
 def test_webhook_refuse_mauvaise_signature_et_autre_client(app_client, monde):
     z, al = monde["Alpha"], monde["Beta"]
-    corps = json.dumps({"id": "x", "de": "22670000001", "message": "PANNE GEN-1 test"})
+    corps = reponse("x", "+22670000001", "PANNE GEN-1 test")
     # Signé avec la clé de Beta mais présenté comme Alpha -> refusé
     h = signer_webhook(al["cle"], z["client"]["emetteur"], corps)
-    assert app_client.post("/api/webhooks/sawali", content=corps, headers=h).status_code == 401
+    assert app_client.post(f"/api/webhooks/sawali/{z['client']['code']}", content=corps, headers=h).status_code == 401
     # Émetteur inconnu / sans en-têtes
     assert app_client.post("/api/webhooks/sawali", content=corps, headers={"X-Emetteur": "inconnu"}).status_code == 401
     assert app_client.post("/api/webhooks/sawali", content=corps).status_code == 401
@@ -122,7 +129,7 @@ def test_webhook_refuse_mauvaise_signature_et_autre_client(app_client, monde):
 def test_numero_inconnu_et_aide(app_client, monde, faux_sawali):
     z = monde["Alpha"]
     for mid, de, texte, attendu in (("m1", "22699999999", "PANNE GEN-1 x", "pas enregistré"), ("m2", "22670000001", "bonjour", "PANNE <code")):
-        corps = json.dumps({"id": mid, "de": de, "message": texte})
+        corps = reponse(mid, "+" + de, texte)
         faux_sawali.clear()
         assert app_client.post("/api/webhooks/sawali", content=corps, headers=signer_webhook(z["cle"], z["client"]["emetteur"], corps)).status_code == 200
         assert attendu in json.loads(attendre(faux_sawali)[-1]["corps"])["message"]
@@ -153,3 +160,43 @@ def test_demandeur_ne_voit_que_ses_demandes(app_client, monde):
 def test_connexion_refusee(app_client, monde):
     assert app_client.post("/api/auth/connexion", json={"email": "admin@alpha.bf", "mot_de_passe": "faux"}).status_code == 401
     assert app_client.get("/api/equipements").status_code == 401
+
+
+def test_cle_fournie_par_sawali_sortant_et_retour(app_client, monde, faux_sawali):
+    """SAWALI GÉNÈRE la clé de l'émetteur : GeMAO la reçoit (création ou saisie), signe avec elle et vérifie les retours avec elle."""
+    root = monde["root"]
+    cle_sawali = "cle-generee-par-sawali-0123456789abcdef"
+    r = app_client.post("/api/clients", headers=entete(root), json={
+        "nom": "Alpha Centaury", "pays": "BF", "admin_nom": "BADINI Awa", "admin_email": "admin@centaury.bf",
+        "admin_mot_de_passe": "motdepasse-ok", "admin_telephone": "70 00 00 09", "cle_hmac": cle_sawali})
+    assert r.status_code == 201 and "cle_hmac" not in r.json() and r.json()["cle_fournie"] is True
+    assert r.json()["emetteur"] == "gemao-alpha-centaury" and r.json()["url_retour"] == "/webhooks/sawali/alpha-centaury"
+    H = entete(connecter(app_client, "admin@centaury.bf", "motdepasse-ok"))
+    # Sortant : signé avec la clé de SAWALI, émetteur = code SAWALI
+    faux_sawali.clear()
+    assert app_client.post("/api/whatsapp/test", headers=H, json={"telephone": "70 00 00 09"}).json()["statut"] == "envoye"
+    wa = faux_sawali[-1]
+    sig = hmac.new(cle_sawali.encode(), f"{wa['entetes']['x-timestamp']}.{wa['corps']}".encode(), hashlib.sha256).hexdigest()
+    assert wa["entetes"]["x-emetteur"] == "gemao-alpha-centaury" and wa["entetes"]["x-signature"] == sig
+    # Retour : URL avec code ET URL générique (retrouve le client par sa clé), mêmes résultats
+    for k, url in enumerate(("/api/webhooks/sawali/alpha-centaury", "/api/webhooks/sawali")):
+        corps = reponse(f"w{k}", "+22670000009", "bonjour")
+        assert app_client.post(url, content=corps, headers=signer_webhook(cle_sawali, "x", corps)).status_code == 200
+    # Statut « remis » : met à jour le message sortant (id transmis à SAWALI)
+    id_ext = json.loads(wa["corps"])["id"]
+    st = json.dumps({"type": "statut", "id": id_ext, "message_id": "wamid.1", "statut": "delivered", "erreur": None, "date": "2026-11-28T10:00:00+00:00"})
+    assert app_client.post("/api/webhooks/sawali/alpha-centaury", content=st, headers=signer_webhook(cle_sawali, "x", st)).status_code == 200
+    msgs = app_client.get("/api/whatsapp/messages", headers=H).json()
+    assert any(m.get("id_externe") == id_ext and m["statut"] == "remis" for m in msgs)
+    # Désinscription et type inconnu : accusés de réception, jamais d'erreur
+    for corps in (json.dumps({"type": "desinscription", "de": "+22670000009", "date": "x"}), json.dumps({"type": "nouveau-type"})):
+        assert app_client.post("/api/webhooks/sawali/alpha-centaury", content=corps, headers=signer_webhook(cle_sawali, "x", corps)).status_code == 200
+    # Saisie d'une nouvelle clé de SAWALI (changement de clé côté SAWALI) : l'ancienne ne marche plus
+    cid = r.json()["id"]
+    assert app_client.put(f"/api/clients/{cid}/cle-hmac", headers=entete(root), json={"cle": "trop court"}).status_code == 400
+    nouvelle = "nouvelle-cle-sawali-0123456789abcdef"
+    v = app_client.put(f"/api/clients/{cid}/cle-hmac", headers=entete(root), json={"cle": f"  {nouvelle}  "})
+    assert v.status_code == 200 and "cle_hmac_chiffree" not in v.json() and nouvelle not in json.dumps(v.json())
+    corps = reponse("w9", "+22670000009", "bonjour")
+    assert app_client.post("/api/webhooks/sawali/alpha-centaury", content=corps, headers=signer_webhook(cle_sawali, "x", corps)).status_code == 401
+    assert app_client.post("/api/webhooks/sawali/alpha-centaury", content=corps, headers=signer_webhook(nouvelle, "x", corps)).status_code == 200

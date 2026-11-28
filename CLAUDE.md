@@ -33,7 +33,8 @@ GeMAO = GMAO multi-clients (FastAPI + MongoDB + React) ; chaque client a son ém
 ## WhatsApp via SAWALI (clés HMAC par client)
 - Protocole « Transmission WA Universelle » (identique à ZandGo) : `POST LILUVINE_WA_URL`, corps `{"id","to","message","source"}`, en-têtes `X-Emetteur`,
   `X-Timestamp`, `X-Signature = HMAC-SHA256(clé, "<horodatage>.<corps brut>")` ; un nouvel essai (même id) sur erreur réseau ou 5xx, jamais sur 4xx.
-- Une clé par client, montrée UNE seule fois, chiffrée en base (`CLE_MAITRE` à conserver). Webhook entrant vérifié (signature, horodatage, rejeu).
+- Une clé par client, chiffrée en base (`CLE_MAITRE` à conserver), jamais renvoyée. La clé est GÉNÉRÉE PAR SAWALI (« Ajouter (génère la clé) ») : GeMAO la reçoit
+  (fenêtre « Raccordement SAWALI »). Retour de SAWALI : `POST /api/webhooks/sawali/<code client>`, en-tête `X-Emetteur: sawali`, corps `reponse` / `statut` / `desinscription`.
 
 ## Interface
 - Tableaux (règles 3, 19, 24) : nombres à DROITE ; survol bleu clair `rgba(56,189,248,.16)` ; sélection `#f6a35b` + police `#0A1E3D` ; TOUTES les colonnes de

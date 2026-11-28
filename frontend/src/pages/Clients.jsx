@@ -18,21 +18,30 @@ export default function Clients() {
   const [pays, setPays] = useState([]);        // catalogue des pays (liste déroulante)
   const [filtrePays, setFiltrePays] = useState("");
   useEffect(() => { api("/pays").then(setPays).catch(() => {}); }, []);
-  const vierge = { nom: "", pays: "BF", admin_nom: "", admin_email: "", admin_mot_de_passe: "", admin_telephone: "" };
+  const vierge = { nom: "", pays: "BF", admin_nom: "", admin_email: "", admin_mot_de_passe: "", admin_telephone: "", emetteur: "", cle_hmac: "" };
   const [f, setF] = useState(vierge);
-  const [cle, setCle] = useState(null);   // clé HMAC en clair, montrée UNE seule fois
+  const [cle, setCle] = useState(null);   // fenêtre « Raccordement SAWALI » : client + éventuelle clé générée par GeMAO (montrée UNE seule fois)
+  const [cleSawali, setCleSawali] = useState("");   // clé générée par SAWALI, collée par l'utilisateur
+  // Adresse de retour à saisir dans SAWALI (« URL de retour » de l'émetteur) : propre à chaque client, la clé identifie le client
+  const urlRetour = (code) => `${import.meta.env.VITE_API_URL || `${window.location.origin}/api`}/webhooks/sawali/${code}`;
   const creer = async (e) => {
     e.preventDefault();
-    try { const r = await api("/clients", { methode: "POST", corps: { ...f, admin_telephone: f.admin_telephone || null } }); setCle(r); setF(vierge); await tout(); }
+    try { const r = await api("/clients", { methode: "POST", corps: { ...f, admin_telephone: f.admin_telephone || null, emetteur: f.emetteur || null, cle_hmac: f.cle_hmac || null } }); setCle(r); setCleSawali(""); setF(vierge); await tout(); }
     catch (err) { toast(err.message, "erreur"); }
   };
   const rotation = async (c) => {
     if (!window.confirm(`Remplacer la clé HMAC de ${c.nom} ? L'ancienne cessera de fonctionner immédiatement.`)) return;
     toast("Rotation de la clé en cours…");
-    try { setCle(await api(`/clients/${c.id}/rotation-cle`, { methode: "POST" })); await tout(); } catch (err) { toast(err.message, "erreur"); }
+    try { setCle(await api(`/clients/${c.id}/rotation-cle`, { methode: "POST" })); setCleSawali(""); await tout(); } catch (err) { toast(err.message, "erreur"); }
   };
   const basculer = async (c, champ) => { try { await api(`/clients/${c.id}`, { methode: "PATCH", corps: { [champ]: !c[champ] } }); await tout(); } catch (err) { toast(err.message, "erreur"); } };
-  const copier = async () => { try { await navigator.clipboard.writeText(cle.cle_hmac); toast("Clé copiée.", "ok"); } catch { toast("Copie impossible : sélectionnez la clé à la main.", "erreur"); } };
+  const copier = async (texte, quoi = "Texte") => { try { await navigator.clipboard.writeText(texte); toast(`${quoi} copié.`, "ok"); } catch { toast("Copie impossible : sélectionnez le texte à la main.", "erreur"); } };
+  // Enregistre la clé GÉNÉRÉE PAR SAWALI pour l'émetteur de ce client
+  const enregistrerCle = async (e) => {
+    e.preventDefault(); toast("Enregistrement de la clé SAWALI en cours…");
+    try { await api(`/clients/${cle.id}/cle-hmac`, { methode: "PUT", corps: { cle: cleSawali } }); toast("Clé SAWALI enregistrée : WhatsApp prêt pour ce client.", "ok"); setCle(null); setCleSawali(""); await tout(); }
+    catch (err) { toast(err.message, "erreur"); }
+  };
   return (
     <>
       <Entete titre="Clients Et Clés HMAC" charger={tout} unite="client(s)" />
@@ -45,6 +54,8 @@ export default function Clients() {
         <input type="email" placeholder={EXEMPLE_EMAIL} value={f.admin_email} onChange={(e) => setF({ ...f, admin_email: e.target.value })} required />
         <input placeholder="Téléphone WhatsApp" value={f.admin_telephone} onChange={(e) => setF({ ...f, admin_telephone: e.target.value })} />
         <ChampMotDePasse valeur={f.admin_mot_de_passe} onChange={(v) => setF({ ...f, admin_mot_de_passe: v })} placeholder="Mot de passe de l'admin (8 car. min.)" autoComplete="new-password" />
+        <input placeholder="Code émetteur SAWALI (facultatif, sinon gemao-<client>)" value={f.emetteur} onChange={(e) => setF({ ...f, emetteur: e.target.value })} />
+        <ChampMotDePasse valeur={f.cle_hmac} onChange={(v) => setF({ ...f, cle_hmac: v })} placeholder="Clé générée par SAWALI (facultatif)" autoComplete="off" required={false} />
         <button className="primaire">➕ Créer le client</button>
       </form>
       <div className="ligne-form"><select value={filtrePays} onChange={(e) => setFiltrePays(e.target.value)}>
@@ -54,15 +65,22 @@ export default function Clients() {
         { titre: "Empreinte clé", valeur: (c) => c.cle_hmac_empreinte, rendu: (c) => c.cle_hmac_empreinte ? `…${c.cle_hmac_empreinte}` : "—" },
         { titre: "Actif", valeur: (c) => (c.actif ? "Oui" : "Non") }, { titre: "WhatsApp", valeur: (c) => (c.wa_actif ? "Oui" : "Non") },
         { titre: "Actions", action: true, valeur: () => null, rendu: (c) => <span className="actions">
-          <button onClick={() => rotation(c)}>🔑 Changer la clé</button><button onClick={() => basculer(c, "actif")}>{c.actif ? "⏸ Suspendre" : "▶ Réactiver"}</button>
+          <button onClick={() => { setCle({ ...c, nom: c.nom }); setCleSawali(""); }}>🔗 Raccordement SAWALI</button>
+          <button onClick={() => rotation(c)}>🔑 Générer une clé</button><button onClick={() => basculer(c, "actif")}>{c.actif ? "⏸ Suspendre" : "▶ Réactiver"}</button>
           <button onClick={() => basculer(c, "wa_actif")}>{c.wa_actif ? "🔕 Couper WhatsApp" : "🔔 Activer WhatsApp"}</button></span> }]} />
-      {cle && <Modal onFermer={() => setCle(null)}><div className="carte">
-        <h2>Clé HMAC de {cle.nom}</h2>
-        <p>Émetteur SAWALI : <code>{cle.emetteur}</code></p>
-        <p className="cle">{cle.cle_hmac}</p>
-        <p className="erreur">{cle.avertissement}</p>
-        <div className="actions"><button onClick={copier}>📋 Copier</button><button className="primaire" onClick={() => setCle(null)}>J'ai noté la clé</button></div>
-      </div></Modal>}
+      {cle && <Modal large onFermer={() => setCle(null)}><form className="carte" onSubmit={enregistrerCle}>
+        <h2>🔗 Raccordement SAWALI — {cle.nom}</h2>
+        <p><b>1.</b> Dans SAWALI (Transmission WA Universelle → Émetteurs), créez l'émetteur avec :</p>
+        <p>Code : <code>{cle.emetteur}</code></p>
+        <p>URL de retour : <code className="cle">{urlRetour(cle.code)}</code> <button type="button" onClick={() => copier(urlRetour(cle.code), "URL de retour")}>📋 Copier l'URL</button></p>
+        {cle.cle_hmac && <>
+          <p className="aide">Clé générée par GeMAO (à utiliser seulement si SAWALI vous laisse saisir la clé) :</p>
+          <p className="cle">{cle.cle_hmac}</p><p className="erreur">{cle.avertissement}</p>
+          <button type="button" onClick={() => copier(cle.cle_hmac, "Clé")}>📋 Copier la clé</button></>}
+        <p><b>2.</b> SAWALI génère la clé de l'émetteur : copiez-la et collez-la ici.</p>
+        <ChampMotDePasse valeur={cleSawali} onChange={setCleSawali} placeholder="Clé générée par SAWALI" autoComplete="off" />
+        <div className="actions"><button className="primaire">💾 Enregistrer la clé</button><button type="button" onClick={() => setCle(null)}>✖ Fermer</button></div>
+      </form></Modal>}
     </>
   );
 }

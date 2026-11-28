@@ -34,8 +34,9 @@ async def envoyer(client: dict, telephone: str, texte: str, reference: str = "")
     s = get_settings()
     tel = catalogue_pays.normaliser_tel(telephone, client.get("pays"))   # international, selon le pays du client
     statut = "sans_numero"
+    id_externe = str(uuid.uuid4())          # identifiant transmis à SAWALI : il le rappelle dans ses « statut » (remis, lu, échec)
     if tel:
-        corps = {"id": str(uuid.uuid4()), "to": f"+{tel}", "message": texte, "source": s.liluvine_wa_source}
+        corps = {"id": id_externe, "to": f"+{tel}", "message": texte, "source": s.liluvine_wa_source}
         # Corps sérialisé UNE fois : c'est ce texte exact qui est signé (et renvoyé tel quel au nouvel essai)
         brut = json.dumps(corps, ensure_ascii=False, separators=(",", ":"))
         if not s.liluvine_wa_url.strip():
@@ -58,7 +59,7 @@ async def envoyer(client: dict, telephone: str, texte: str, reference: str = "")
                 statut = "envoye" if r.status_code < 400 else "echec"
                 break
     await db.wa_messages.insert_one({"id": nouvel_id(), "client_id": client["id"], "sens": "sortant", "telephone": tel,
-                                     "texte": texte, "reference": reference, "statut": statut, "le": maintenant()})
+                                     "texte": texte, "reference": reference, "id_externe": id_externe, "statut": statut, "le": maintenant()})
     return statut
 
 
