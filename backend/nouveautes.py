@@ -3,8 +3,8 @@
 RUBRIQUES = ("Version Et Nouveautés", "WhatsApp Et Clés HMAC", "Pays Et Devises", "Performances")
 
 NOUVEAUTES = [
-    {"lot": "3", "titre": "Un seul service Render",
-     "description": "L'API sert aussi le site : un seul emplacement Render, plus de réglage CORS.",
+    {"lot": "4", "titre": "Deux services Render",
+     "description": "L'API et le site sont de nouveau deux services séparés (offre Render Pro, services illimités).",
      "date": "2026-11-28", "rubrique": "Version Et Nouveautés"},
     {"lot": "2", "titre": "GeMAO multi-pays",
      "description": "Chaque client appartient à un pays : numéros WhatsApp au format international, devise et fuseau horaire du pays.",

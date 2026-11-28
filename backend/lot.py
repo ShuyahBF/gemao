@@ -4,6 +4,6 @@ LOT = numéro de la PR fusionnée ; à mettre à jour à CHAQUE déploiement (ce
 du service Render, qui ne redéploie un `rootDir` que si un fichier de son dossier change).
 VERSION = compteur de déploiements « 1.N » : +1 à chaque déploiement.
 Une nouveauté portant le MÊME numéro de lot doit exister dans nouveautes.py (test test_regle_nouveautes)."""
-LOT = "3"
-VERSION = "1.3"
-LOT_LIBELLE = "Un seul service Render : l'API sert aussi le site"
+LOT = "4"
+VERSION = "1.4"
+LOT_LIBELLE = "Retour à deux services Render (API et site séparés)"

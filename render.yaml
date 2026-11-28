@@ -1,26 +1,44 @@
-# Blueprint Render de GeMAO : UN SEUL service (l'API sert aussi le site compilé) = un seul emplacement dans l'espace de travail.
-# Les variables « sync: false » sont des SECRETS saisis par le propriétaire (jamais dans ce fichier).
+# Déploiement Render (New > Blueprint > ce dépôt, fichier render.yaml).
+# Les variables « sync: false » sont des SECRETS : Render les demande au premier déploiement (jamais dans ce fichier).
 services:
   - type: web
-    name: gemao
-    runtime: docker
-    plan: starter            # payant : jamais mis en veille (webhooks WhatsApp à toute heure)
+    name: gemao-api
+    runtime: python
+    plan: starter
     autoDeploy: true
-    dockerfilePath: ./Dockerfile
-    dockerContext: .
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn server:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
     envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
       - key: MONGO_URL          # chaîne MongoDB Atlas mongodb+srv://… (SECRET)
         sync: false
       - key: ADMIN_EMAIL        # super-administrateur, créé au premier démarrage
         sync: false
       - key: ADMIN_PASSWORD
         sync: false
-      - key: LILUVINE_WA_URL    # « Transmission WA Universelle » de SAWALI : adresse complète de la route d'envoi
-        sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: CLE_MAITRE         # chiffre les clés HMAC des clients en base ; à CONSERVER : la perdre rend les clés illisibles
         generateValue: true
+      - key: LILUVINE_WA_URL    # « Transmission WA Universelle » de SAWALI : adresse complète de la route d'envoi
+        sync: false
       - key: MONGO_DB_NAME
         value: gemao
+      - key: FRONTEND_ORIGIN
+        sync: false
+  - type: web
+    name: gemao-site
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_API_URL       # ex. https://gemao-api.onrender.com/api
+        sync: false
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

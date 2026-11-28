@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import logging
-import os
 from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI
@@ -11,7 +10,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from config import get_settings
 from db import db, ensure_indexes
 from outils import maintenant, nouvel_id
-from site_statique import monter_site
 import asyncio
 import mesure
 import presence_sawali
@@ -54,5 +52,3 @@ async def health():
 
 api.include_router(clients.pays_router)
 app.include_router(api)
-# Site compilé servi par l'API (variable STATIC_DIR posée par le Dockerfile) : un seul service Render
-monter_site(app, os.environ.get("STATIC_DIR", ""))
