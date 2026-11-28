@@ -3,6 +3,9 @@
 RUBRIQUES = ("Version Et Nouveautés", "WhatsApp Et Clés HMAC", "Connexion Sécurisée", "Pays Et Devises", "Performances")
 
 NOUVEAUTES = [
+    {"lot": "15", "titre": "Police Montserrat",
+     "description": "Toute l'interface utilise la police Montserrat, intégrée au site (aucun appel à un serveur externe).",
+     "date": "2026-11-28", "rubrique": "Version Et Nouveautés"},
     {"lot": "14", "titre": "Nouvelle interface, Google et clés d'accès",
      "description": "Nouveau design (navigation en haut, pictogrammes), connexion par compte Google, clés d'accès / biométrie (activées dès qu'un domaine est défini), page Mon compte.",
      "date": "2026-11-28", "rubrique": "Connexion Sécurisée"},

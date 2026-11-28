@@ -45,7 +45,7 @@ GeMAO = GMAO multi-clients (FastAPI + MongoDB + React) ; chaque client a son ém
 
 ## Interface
 - Style visuel (28/11/2026) : navigation en haut, grands titres légers, cartes sobres, chiffres clés en grand, pied de page sombre (inspiration : sites de constructeurs automobiles, sans copie d'éléments protégés) ;
-  palette graphite / blanc / orange. **Pictogrammes expressifs et intuitifs plutôt que gros boutons** (règle du propriétaire) : `components/Pico.jsx` (`BoutonIcone` = pictogramme seul avec info-bulle ; `Bouton` = pilule compacte avec libellé court).
+  palette graphite / blanc / orange ; police **Montserrat** (`@fontsource-variable/montserrat`, libre, servie par le site). **Pictogrammes expressifs et intuitifs plutôt que gros boutons** (règle du propriétaire) : `components/Pico.jsx` (`BoutonIcone` = pictogramme seul avec info-bulle ; `Bouton` = pilule compacte avec libellé court).
 - Tableaux (règles 3, 19, 24) : nombres à DROITE ; survol bleu clair `rgba(56,189,248,.16)` ; sélection `#f6a35b` + police `#0A1E3D` ; TOUTES les colonnes de
   données triables (▲ ▼ ⇅, vides en dernier) ; plus de 30 lignes = défilement avec en-tête fixe.
 - Mots de passe, PIN, clés (règle 22) : pictogramme œil, un seul composant `ChampMotDePasse`. Captures d'écran découragées (`lib/securiteEcran.js`).

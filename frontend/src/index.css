@@ -9,14 +9,14 @@
   --fond: #ffffff; --surface: #f5f6f8; --surface2: #eceef2; --texte: #14171a; --doux: #667085; --bord: #e4e7ec;
   --encre: #0f1419; --encre2: #1b232d; --accent: #e8710a; --accent-fort: #c95f06; --ok: #12805c; --err: #c0392b;
   --rayon: 16px; --ombre: 0 1px 2px rgba(16, 24, 40, .05), 0 10px 30px rgba(16, 24, 40, .07);
-  --police: "Segoe UI Variable Display", "Inter", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --police: "Montserrat Variable", "Montserrat", Arial, "Helvetica Neue", Helvetica, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root { --fond: #0f1419; --surface: #161d25; --surface2: #1e2731; --texte: #e8ecf1; --doux: #98a2b3; --bord: #263140; --encre: #05080b; --encre2: #0b1218; }
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
-body { margin: 0; font-family: var(--police); background: var(--fond); color: var(--texte); font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+body { margin: 0; font-family: var(--police); background: var(--fond); color: var(--texte); font-size: 14px; line-height: 1.55; -webkit-font-smoothing: antialiased; }
 h1, h2, h3 { margin: 0; font-weight: 300; letter-spacing: -.01em; }
 h1 { font-size: clamp(1.7rem, 3.2vw, 2.5rem); line-height: 1.12; } h2 { font-size: 1.25rem; margin: 1.6rem 0 .7rem; } h3 { font-size: 1.05rem; font-weight: 500; }
 .surtitre { text-transform: uppercase; letter-spacing: .12em; font-size: .72rem; color: var(--doux); font-weight: 600; }
