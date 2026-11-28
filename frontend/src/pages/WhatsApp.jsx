@@ -24,7 +24,7 @@ export default function WhatsApp({ integre = false }) {
       {integre && <div className="actions"><button onClick={async () => { toast("Actualisation de « WhatsApp » en cours…"); try { toast(`WhatsApp : ${await charger()} message(s) relu(s).`, "ok"); } catch (e) { toast(e.message, "erreur"); } }}>🔄 Actualiser</button></div>}
       <p className="aide">Les messages passent par SAWALI, signés avec la clé HMAC de votre société (clé générée par SAWALI pour votre émetteur). Pour signaler une panne, un utilisateur enregistré envoie en réponse à un message de GeMAO (dans les 72 h) : <code>PANNE &lt;code équipement&gt; &lt;description&gt;</code>.</p>
       {erreur && <p className="erreur">{erreur}</p>}
-      {moi.role === "admin" && <form className="ligne-form" onSubmit={essayer}>
+      {["admin", "super_admin"].includes(moi.role) && <form className="ligne-form" onSubmit={essayer}>
         <input placeholder="Numéro (22670123456)" value={tel} onChange={(e) => setTel(e.target.value)} required />
         <button className="primaire">📤 Envoyer un essai</button></form>}
       <Tableau lignes={lignes} vide="Aucun message." colonnes={[

@@ -27,9 +27,9 @@ const MENU = [
   ["/stock", "pièces et stock", ["admin", "technicien"]],
   ["/preventif", "maintenance préventive", ["admin", "technicien"]],
   ["/utilisateurs", "utilisateurs", ["admin"]],
-  ["/whatsapp", "whatsapp", ["technicien"]],
+  ["/whatsapp", "WhatsApp", ["technicien"]],
   ["/parametres", "paramètres", ["admin"]],
-  ["/clients", "clients et clés hmac", ["super_admin"]],
+  ["/clients", "clients et clés HMAC", ["super_admin"]],
 ];
 
 function Cadre() {
@@ -57,11 +57,11 @@ function Cadre() {
           <div className="logo">GeMAO</div>
           <div className="client">{!superAdmin && moi.client && <span title="Pays du client">🌍 {moi.client.pays} · </span>}{superAdmin ? (
             // Liste déroulante des clients : le super-administrateur choisit celui dont il voit les données
-            <select value={session.client()} onChange={(e) => { session.choisirClient(e.target.value); window.location.reload(); }}>
+            <select value={session.client()} onChange={(e) => { session.choisirClient(e.target.value); window.location.assign(e.target.value ? "/" : "/clients"); }}>
               <option value="">— Choisir un client —</option>
               {clients.map((c) => <option key={c.id} value={c.id}>{c.nom} ({c.pays})</option>)}
             </select>) : moi.client?.nom}</div>
-          <nav>{MENU.filter(([, , roles]) => roles.includes(moi.role)).map(([a, l]) =>
+          <nav>{MENU.filter(([a, , roles]) => superAdmin ? (a === "/clients" || a === "/parametres" || (session.client() && roles.includes("admin"))) : roles.includes(moi.role)).map(([a, l]) =>
             <NavLink key={a} to={a} end={a === "/"}>{titreMenu(l)}</NavLink>)}</nav>
           <div className="pied"><div>{moi.nom}</div><Version /><button onClick={sortir}>Déconnexion</button></div>
         </aside>

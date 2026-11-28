@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api } from "../lib/api.js";
+import { api, session } from "../lib/api.js";
 import { useToast } from "../components/Toasts.jsx";
 import Entete from "../components/Entete.jsx";
 import Tableau from "../components/Tableau.jsx";
@@ -35,7 +35,7 @@ export default function Parametres() {
             <b>Lot {c.lot} — {c.titre}</b><p>{c.description}</p><small>{c.date}</small>
             <button onClick={() => { setOuverte(c.rubrique); document.getElementById(c.rubrique)?.scrollIntoView(); }}>⚙ Ouvrir « {c.rubrique} »</button>
           </div>))}</div></>)}
-      {rubrique("WhatsApp Et Clés HMAC", <WhatsApp integre />)}
+      {rubrique("WhatsApp Et Clés HMAC", moi.role === "super_admin" && !session.client() ? <p className="aide">Choisissez d'abord un client dans le menu à gauche.</p> : <WhatsApp integre />)}
       {rubrique("Pays Et Devises", <>
         <p className="aide">Le pays d'un client fixe l'indicatif des numéros WhatsApp, la devise des coûts et le fuseau horaire des échéances. Il se choisit à la création du client (menu « Clients Et Clés HMAC »).</p>
         <Tableau lignes={pays.map((p) => ({ ...p, id: p.code }))} vide="Aucun pays." colonnes={[

@@ -3,6 +3,9 @@
 RUBRIQUES = ("Version Et Nouveautés", "WhatsApp Et Clés HMAC", "Pays Et Devises", "Performances")
 
 NOUVEAUTES = [
+    {"lot": "8", "titre": "Ouvrir un client",
+     "description": "Le super-administrateur choisit un client dans le menu : il accède à son tableau de bord, ses interventions, son stock et son WhatsApp.",
+     "date": "2026-11-28", "rubrique": "Version Et Nouveautés"},
     {"lot": "7", "titre": "Raccordement SAWALI",
      "description": "La clé HMAC générée par SAWALI se colle dans GeMAO ; URL de retour propre à chaque client ; statuts remis / lu des messages suivis.",
      "date": "2026-11-28", "rubrique": "WhatsApp Et Clés HMAC"},
