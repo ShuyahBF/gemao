@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useNavigate } from "react-router-dom";
 import { api, session } from "./lib/api.js";
 import { titreMenu } from "./lib/tri.js";
@@ -36,20 +36,22 @@ function Cadre() {
   const [moi, setMoi] = useState(null);
   const [clients, setClients] = useState([]);
   const nav = useNavigate();
+  // Liste des clients du menu (super-administrateur) : relue à la demande, par exemple après la création d'un client
+  const rechargerClients = useCallback(async () => { setClients(await api("/clients")); }, []);
   useEffect(() => {
     if (!session.jeton()) { nav("/connexion"); return; }
     api("/auth/moi").then(async (u) => {
       setMoi(u);
-      if (u.role === "super_admin") setClients(await api("/clients"));
+      if (u.role === "super_admin") await rechargerClients();
     }).catch(() => nav("/connexion"));
-  }, [nav]);
+  }, [nav, rechargerClients]);
   if (!moi) return <p className="vide">Chargement…</p>;
   const superAdmin = moi.role === "super_admin";
   // Devise affichée = celle du pays du client (super-administrateur : du client choisi)
   const devise = moi.client?.devise || clients.find((c) => c.id === session.client())?.devise || "FCFA";
   const sortir = () => { session.definir(""); session.choisirClient(""); nav("/connexion"); };
   return (
-    <Moi.Provider value={{ ...moi, devise }}>
+    <Moi.Provider value={{ ...moi, devise, rechargerClients }}>
       <div className="mise-en-page">
         <aside>
           <div className="logo">GeMAO</div>

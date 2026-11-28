@@ -10,6 +10,10 @@ GeMAO = GMAO multi-clients (FastAPI + MongoDB + React) ; chaque client a son ém
 - Commentaires clairs sur chaque bloc de code (le propriétaire vient de WinDev). Jamais de secret dans le dépôt, un e-mail ou le chat : variables d'environnement.
 - Outils de maintenance : INTERFACE GRAPHIQUE dans la plateforme (page Paramètres), jamais un script Python / PowerShell à manipuler (règle 9).
 
+## Avant toute livraison
+- `cd frontend && npm test` : contrôle du code (`oxlint`, détecte un nom non défini, par exemple un import oublié qui fait planter l'écran) puis tests du tri ;
+  `cd backend && python -m pytest -q`. Le `npm run build` seul ne voit PAS un import oublié.
+
 ## Multi-pays (règle du propriétaire, 28/11/2026 : « GeMAO doit être aussi multi pays »)
 - Un client = un pays (`backend/pays.py` : indicatif, devise, fuseau). Numéros normalisés au format international, devise et dates locales du pays du client.
 - Nouveau pays : une ligne dans `pays.py` ; jamais de « FCFA » ni d'indicatif écrit en dur dans un écran ou une route.

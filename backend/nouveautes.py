@@ -3,6 +3,9 @@
 RUBRIQUES = ("Version Et Nouveautés", "WhatsApp Et Clés HMAC", "Pays Et Devises", "Performances")
 
 NOUVEAUTES = [
+    {"lot": "6", "titre": "Menu des clients à jour",
+     "description": "Après création, changement de clé ou suspension d'un client, le tableau et le menu déroulant des clients se mettent à jour tout de suite.",
+     "date": "2026-11-28", "rubrique": "Version Et Nouveautés"},
     {"lot": "5", "titre": "Démarrage plus clair",
      "description": "Si MONGO_URL n'est pas saisie, l'API le dit clairement au démarrage au lieu d'une erreur obscure.",
      "date": "2026-11-28", "rubrique": "Version Et Nouveautés"},

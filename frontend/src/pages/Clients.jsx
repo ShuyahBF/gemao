@@ -6,11 +6,15 @@ import Entete from "../components/Entete.jsx";
 import Tableau from "../components/Tableau.jsx";
 import { EXEMPLE_EMAIL, EXEMPLE_NOM } from "../lib/exemplesIdentite.js";
 import Modal from "../components/Modal.jsx";
+import { useMoi } from "../App.jsx";
 import ChampMotDePasse from "../components/ChampMotDePasse.jsx";
 
 export default function Clients() {
   const { lignes, charger, erreur } = useListe("/clients");
   const toast = useToast();
+  const { rechargerClients } = useMoi();
+  // Relit le tableau ET le menu des clients de la barre latérale
+  const tout = async () => { const n = await charger(); await rechargerClients(); return n; };
   const [pays, setPays] = useState([]);        // catalogue des pays (liste déroulante)
   const [filtrePays, setFiltrePays] = useState("");
   useEffect(() => { api("/pays").then(setPays).catch(() => {}); }, []);
@@ -19,19 +23,19 @@ export default function Clients() {
   const [cle, setCle] = useState(null);   // clé HMAC en clair, montrée UNE seule fois
   const creer = async (e) => {
     e.preventDefault();
-    try { const r = await api("/clients", { methode: "POST", corps: { ...f, admin_telephone: f.admin_telephone || null } }); setCle(r); setF(vierge); charger(); }
+    try { const r = await api("/clients", { methode: "POST", corps: { ...f, admin_telephone: f.admin_telephone || null } }); setCle(r); setF(vierge); await tout(); }
     catch (err) { toast(err.message, "erreur"); }
   };
   const rotation = async (c) => {
     if (!window.confirm(`Remplacer la clé HMAC de ${c.nom} ? L'ancienne cessera de fonctionner immédiatement.`)) return;
     toast("Rotation de la clé en cours…");
-    try { setCle(await api(`/clients/${c.id}/rotation-cle`, { methode: "POST" })); charger(); } catch (err) { toast(err.message, "erreur"); }
+    try { setCle(await api(`/clients/${c.id}/rotation-cle`, { methode: "POST" })); await tout(); } catch (err) { toast(err.message, "erreur"); }
   };
-  const basculer = async (c, champ) => { try { await api(`/clients/${c.id}`, { methode: "PATCH", corps: { [champ]: !c[champ] } }); charger(); } catch (err) { toast(err.message, "erreur"); } };
+  const basculer = async (c, champ) => { try { await api(`/clients/${c.id}`, { methode: "PATCH", corps: { [champ]: !c[champ] } }); await tout(); } catch (err) { toast(err.message, "erreur"); } };
   const copier = async () => { try { await navigator.clipboard.writeText(cle.cle_hmac); toast("Clé copiée.", "ok"); } catch { toast("Copie impossible : sélectionnez la clé à la main.", "erreur"); } };
   return (
     <>
-      <Entete titre="Clients Et Clés HMAC" charger={charger} unite="client(s)" />
+      <Entete titre="Clients Et Clés HMAC" charger={tout} unite="client(s)" />
       {erreur && <p className="erreur">{erreur}</p>}
       <form className="ligne-form" onSubmit={creer}>
         <input placeholder="Nom du client (Alpha)" value={f.nom} onChange={(e) => setF({ ...f, nom: e.target.value })} required />
