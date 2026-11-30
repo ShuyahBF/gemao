@@ -47,6 +47,7 @@ class ModifClient(BaseModel):
     actif: Optional[bool] = None
     wa_actif: Optional[bool] = None
     emetteur: Optional[str] = None
+    pays: Optional[str] = Field(default=None, min_length=2, max_length=2)
 
 
 def vue(c: dict) -> dict:
@@ -90,10 +91,32 @@ async def modifier(cid: str, m: ModifClient):
     champs = {k: v for k, v in m.model_dump().items() if v is not None}
     if not champs:
         raise HTTPException(400, "Rien à modifier.")
+    if "pays" in champs:
+        if not catalogue_pays.existe(champs["pays"]):
+            raise HTTPException(400, "Pays inconnu.")
+        champs["pays"] = champs["pays"].upper()
+    if "nom" in champs:
+        champs["nom"] = champs["nom"].strip()
+        if len(champs["nom"]) < 2:
+            raise HTTPException(400, "Nom trop court.")
     r = await db.clients.find_one_and_update({"id": cid}, {"$set": champs}, projection=SANS_ID, return_document=True)
     if not r:
         raise HTTPException(404, "Client introuvable.")
     return vue(r)
+
+
+@router.delete("/{cid}", status_code=204)
+async def supprimer(cid: str):
+    """Supprime un client SANS donnée (réservé au super-administrateur). Dès qu'il a des données, on le SUSPEND (actif = false)."""
+    if not await db.clients.find_one({"id": cid}, {"_id": 1}):
+        raise HTTPException(404, "Client introuvable.")
+    for coll in ("equipements", "pieces", "interventions", "plans", "mouvements"):
+        if await db[coll].find_one({"client_id": cid}, {"_id": 1}):
+            raise HTTPException(409, "Ce client a déjà des données : il ne peut qu'être suspendu.")
+    if await db.users.count_documents({"client_id": cid}) > 1:
+        raise HTTPException(409, "Ce client a plusieurs utilisateurs : il ne peut qu'être suspendu.")
+    await db.users.delete_many({"client_id": cid})      # son administrateur de départ
+    await db.clients.delete_one({"id": cid})
 
 
 @router.put("/{cid}/cle-hmac")

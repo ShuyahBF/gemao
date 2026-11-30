@@ -18,6 +18,7 @@ class Equipement(BaseModel):
     categorie: Optional[str] = None
     criticite: str = Field(default="normale", pattern="^(basse|normale|haute)$")
     etat: str = Field(default="en_service", pattern=ETATS)
+    actif: bool = True                      # « inactif » = rangé, plus proposé pour de nouvelles interventions
 
 
 class ModifEquipement(BaseModel):
@@ -27,6 +28,7 @@ class ModifEquipement(BaseModel):
     categorie: Optional[str] = None
     criticite: Optional[str] = Field(default=None, pattern="^(basse|normale|haute)$")
     etat: Optional[str] = Field(default=None, pattern=ETATS)
+    actif: Optional[bool] = None
 
 
 @router.get("")
@@ -57,6 +59,17 @@ async def modifier(eid: str, m: ModifEquipement, cid: str = Depends(client_actif
     if not r:
         raise HTTPException(404, "Équipement introuvable.")
     return r
+
+
+@router.delete("/{eid}", status_code=204)
+async def supprimer(eid: str, cid: str = Depends(client_actif), _=Depends(exiger())):
+    """Suppression RÉSERVÉE au super-administrateur, et seulement si l'équipement n'a AUCUNE donnée : sinon on l'inactive."""
+    if not await db.equipements.find_one({"id": eid, "client_id": cid}, {"_id": 1}):
+        raise HTTPException(404, "Équipement introuvable.")
+    if await db.interventions.find_one({"client_id": cid, "equipement_id": eid}, {"_id": 1}) or \
+       await db.plans.find_one({"client_id": cid, "equipement_id": eid}, {"_id": 1}):
+        raise HTTPException(409, "Cet équipement a déjà des données (interventions ou plans) : il ne peut qu'être inactivé.")
+    await db.equipements.delete_one({"id": eid, "client_id": cid})
 
 
 @router.get("/{eid}/historique")

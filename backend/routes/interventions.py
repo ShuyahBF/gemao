@@ -29,6 +29,17 @@ class Demande(BaseModel):
     arret_production: bool = False
 
 
+class ModifOT(BaseModel):
+    """Modification d'une intervention ouverte : tout champ absent reste inchangé."""
+    equipement_id: Optional[str] = None
+    titre: Optional[str] = Field(default=None, min_length=3, max_length=160)
+    description: Optional[str] = None
+    type: Optional[str] = Field(default=None, pattern="^(corrective|preventive|amelioration)$")
+    priorite: Optional[str] = Field(default=None, pattern="^(basse|normale|haute|urgente)$")
+    arret_production: Optional[bool] = None
+    date_prevue: Optional[str] = None     # AAAA-MM-JJ
+
+
 class Planification(BaseModel):
     technicien_id: str
     date_prevue: Optional[str] = None     # AAAA-MM-JJ
@@ -50,6 +61,8 @@ async def creer_ot(cid: str, createur: str, d: Demande, source: str = "web", num
     eq = await db.equipements.find_one({"id": d.equipement_id, "client_id": cid}, SANS_ID)
     if not eq:
         raise HTTPException(404, "Équipement introuvable.")
+    if eq.get("actif", True) is False:
+        raise HTTPException(409, "Cet équipement est inactif : réactivez-le avant de déclarer une intervention.")
     ot = {"id": nouvel_id(), "client_id": cid, "numero": numero or await prochain_numero(cid, "ot", "OT"),
           **d.model_dump(), "equipement_code": eq["code"], "equipement_nom": eq["nom"], "statut": "demande",
           "technicien_id": None, "demandeur_id": createur, "source": source, "cree_le": maintenant()}
@@ -84,6 +97,28 @@ async def lister(statut: Optional[str] = None, cid: str = Depends(client_actif),
 @router.post("", status_code=201)
 async def demander(d: Demande, cid: str = Depends(client_actif), u: dict = Depends(utilisateur_courant)):
     return await creer_ot(cid, u["id"], d)
+
+
+@router.patch("/{iid}")
+async def modifier(iid: str, m: ModifOT, cid: str = Depends(client_actif), u: dict = Depends(utilisateur_courant)):
+    """Modifie une intervention encore ouverte. Un demandeur ne modifie que SA demande, tant qu'elle n'est pas prise en charge."""
+    ot = await charger(cid, iid)
+    if ot["statut"] in ("terminee", "annulee"):
+        raise HTTPException(409, "Une intervention terminée ou annulée ne se modifie plus.")
+    if u["role"] == "demandeur" and (ot.get("demandeur_id") != u["id"] or ot["statut"] != "demande"):
+        raise HTTPException(403, "Droits insuffisants.")
+    champs = {k: v for k, v in m.model_dump().items() if v is not None}
+    if "equipement_id" in champs and champs["equipement_id"] != ot["equipement_id"]:
+        eq = await db.equipements.find_one({"id": champs["equipement_id"], "client_id": cid}, SANS_ID)
+        if not eq or eq.get("actif", True) is False:
+            raise HTTPException(404, "Équipement introuvable ou inactif.")
+        champs.update({"equipement_code": eq["code"], "equipement_nom": eq["nom"]})
+    if not champs:
+        return ot
+    r = await db.interventions.find_one_and_update({"id": iid, "client_id": cid}, {"$set": champs}, projection=SANS_ID, return_document=True)
+    if champs.get("arret_production"):
+        await db.equipements.update_one({"id": r["equipement_id"]}, {"$set": {"etat": "en_panne"}})
+    return r
 
 
 @router.post("/{iid}/planifier")
