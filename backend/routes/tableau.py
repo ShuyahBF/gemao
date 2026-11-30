@@ -31,6 +31,6 @@ async def tableau(cid: str = Depends(client_actif)):
         "cout_total": sum(o.get("cout_total", 0) for o in termines),
         "equipements": {"total": len(equipements), "en_panne": sum(1 for e in equipements if e["etat"] == "en_panne")},
         "pieces_sous_seuil": [{"id": p["id"], "code": p["code"], "nom": p["nom"], "stock": p["stock"], "seuil": p["seuil"]}
-                              for p in pieces if p["stock"] <= p["seuil"]],
+                              for p in pieces if p.get("actif", True) and p["stock"] <= p["seuil"]],
         "preventif_en_retard": en_retard,
     }

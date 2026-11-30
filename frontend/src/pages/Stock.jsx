@@ -11,7 +11,8 @@ import { useMoi } from "../App.jsx";
 export default function Stock() {
   const { lignes, charger, erreur } = useListe("/pieces");
   const toast = useToast();
-  const { devise } = useMoi();
+  const moi = useMoi();
+  const { devise } = moi;
   const vierge = { code: "", nom: "", stock: 0, seuil: 0, prix_unitaire: 0 };
   const [f, setF] = useState(vierge);
   const [edition, setEdition] = useState(null);   // pièce en cours de modification
@@ -29,9 +30,15 @@ export default function Stock() {
   // Enregistre la modification ; un nouveau stock = correction d'inventaire (le serveur trace le mouvement).
   const enregistrer = async (e) => {
     e.preventDefault();
-    const { id, code, nom, unite, stock, seuil, prix_unitaire } = edition;
-    try { await api(`/pieces/${id}`, { methode: "PATCH", corps: { code, nom, unite, stock: +stock, seuil: +seuil, prix_unitaire: +prix_unitaire } });
+    const { id, code, nom, unite, stock, seuil, prix_unitaire, actif } = edition;
+    try { await api(`/pieces/${id}`, { methode: "PATCH", corps: { code, nom, unite, stock: +stock, seuil: +seuil, prix_unitaire: +prix_unitaire, actif: actif !== false } });
       toast("Pièce modifiée.", "ok"); setEdition(null); charger(); }
+    catch (err) { toast(err.message, "erreur"); }
+  };
+  // Suppression : super-administrateur seulement ; refusée par le serveur si la pièce a des données (on l'inactive alors).
+  const supprimer = async (pc) => {
+    if (!window.confirm(`Supprimer définitivement « ${pc.nom} » ?`)) return;
+    try { await api(`/pieces/${pc.id}`, { methode: "DELETE" }); toast("Pièce supprimée.", "ok"); setEdition(null); charger(); }
     catch (err) { toast(err.message, "erreur"); }
   };
   const ch = (k, lib, type = "text") => <label>{lib}<input type={type} min="0" step="any" required value={edition[k] ?? ""} onChange={(e) => setEdition({ ...edition, [k]: e.target.value })} /></label>;
@@ -49,13 +56,15 @@ export default function Stock() {
       <Tableau lignes={lignes} vide="Aucune pièce." colonnes={[
         { titre: "Code", valeur: (p) => p.code }, { titre: "Pièce", valeur: (p) => p.nom },
         { titre: "Stock", valeur: (p) => p.stock, nombre: true, rendu: (p) => <b className={p.stock <= p.seuil ? "alerte-texte" : ""}>{p.stock}</b> },
-        { titre: "Seuil", valeur: (p) => p.seuil, nombre: true },
+        { titre: "Seuil", valeur: (p) => p.seuil, nombre: true }, { titre: "Statut", valeur: (p) => (p.actif === false ? "Inactive" : "Active") },
         { titre: `Prix (${devise})`, valeur: (p) => p.prix_unitaire, nombre: true, rendu: (p) => p.prix_unitaire.toLocaleString("fr-FR") },
         { titre: "Mouvement", action: true, valeur: () => null, rendu: (p) => <span className="actions"><BoutonIcone nom="ajouter" titre="Entrée de stock" variante="accent" onClick={() => mouvement(p, "entree")} /><BoutonIcone nom="bas" titre="Sortie de stock" onClick={() => mouvement(p, "sortie")} /><BoutonIcone nom="modifier" titre="Modifier la pièce" onClick={() => setEdition({ ...p })} /></span> }]} />
       {edition && <Modal onFermer={() => setEdition(null)}><form className="carte" onSubmit={enregistrer}>
         <h3>Modifier la pièce</h3>
         {ch("code", "Code")}{ch("nom", "Nom")}{ch("unite", "Unité")}{ch("stock", "Stock (correction d'inventaire)", "number")}{ch("seuil", "Seuil d'alerte", "number")}{ch("prix_unitaire", `Prix unitaire (${devise})`, "number")}
-        <Bouton type="submit" nom="enregistrer" variante="primaire">Enregistrer</Bouton>
+        <label>Statut<select value={edition.actif === false ? "non" : "oui"} onChange={(e) => setEdition({ ...edition, actif: e.target.value === "oui" })}><option value="oui">Actif</option><option value="non">Inactif (rangée, plus proposée)</option></select></label>
+        <div className="actions"><Bouton type="submit" nom="enregistrer" variante="primaire">Enregistrer</Bouton>
+          {moi.role === "super_admin" && <Bouton nom="supprimer" onClick={() => supprimer(edition)}>Supprimer</Bouton>}</div>
       </form></Modal>}
     </>
   );

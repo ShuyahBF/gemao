@@ -3,6 +3,9 @@
 RUBRIQUES = ("Version Et Nouveautés", "WhatsApp Et Clés HMAC", "Connexion Sécurisée", "Pays Et Devises", "Performances")
 
 NOUVEAUTES = [
+    {"lot": "17", "titre": "Modifier partout, inactiver, supprimer",
+     "description": "Interventions, plans préventifs et clients se modifient ; équipements, pièces et plans s'inactivent ; seule la suppression d'un élément sans donnée est possible, réservée au super-administrateur.",
+     "date": "2026-11-30", "rubrique": "Version Et Nouveautés"},
     {"lot": "16", "titre": "Modifier équipements et pièces",
      "description": "Un équipement ou une pièce déjà créés se modifient (code, nom, état, seuil, prix) ; une correction de stock est tracée comme mouvement.",
      "date": "2026-11-30", "rubrique": "Version Et Nouveautés"},

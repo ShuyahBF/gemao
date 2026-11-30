@@ -25,9 +25,15 @@ export default function Equipements() {
   // Enregistre la modification (code, nom, localisation, catégorie, criticité, état) puis relit la liste.
   const enregistrer = async (e) => {
     e.preventDefault();
-    const { id, code, nom, localisation, categorie, criticite, etat } = edition;
-    try { await api(`/equipements/${id}`, { methode: "PATCH", corps: { code, nom, localisation: localisation || "", categorie: categorie || "", criticite, etat } });
+    const { id, code, nom, localisation, categorie, criticite, etat, actif } = edition;
+    try { await api(`/equipements/${id}`, { methode: "PATCH", corps: { code, nom, localisation: localisation || "", categorie: categorie || "", criticite, etat, actif: actif !== false } });
       toast("Équipement modifié.", "ok"); setEdition(null); charger(); }
+    catch (err) { toast(err.message, "erreur"); }
+  };
+  // Suppression : super-administrateur seulement ; refusée par le serveur si l'équipement a des données (on l'inactive alors).
+  const supprimer = async (eq) => {
+    if (!window.confirm(`Supprimer définitivement « ${eq.nom} » ?`)) return;
+    try { await api(`/equipements/${eq.id}`, { methode: "DELETE" }); toast("Équipement supprimé.", "ok"); setEdition(null); charger(); }
     catch (err) { toast(err.message, "erreur"); }
   };
   const champ = (k, lib, req) => <label>{lib}<input value={edition[k] || ""} required={req} onChange={(e) => setEdition({ ...edition, [k]: e.target.value })} /></label>;
@@ -45,7 +51,7 @@ export default function Equipements() {
       </form>}
       <Tableau lignes={lignes} vide="Aucun équipement." colonnes={[
         { titre: "Code", valeur: (e) => e.code }, { titre: "Nom", valeur: (e) => e.nom }, { titre: "Localisation", valeur: (e) => e.localisation },
-        { titre: "Catégorie", valeur: (e) => e.categorie }, { titre: "Criticité", valeur: (e) => e.criticite },
+        { titre: "Catégorie", valeur: (e) => e.categorie }, { titre: "Criticité", valeur: (e) => e.criticite }, { titre: "Statut", valeur: (e) => (e.actif === false ? "Inactif" : "Actif") },
         { titre: "État", valeur: (e) => ETATS[e.etat], rendu: (e) => peutEcrire
             ? <select value={e.etat} onChange={(x) => changerEtat(e, x.target.value)}>{Object.entries(ETATS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select> : ETATS[e.etat] },
         ...(peutEcrire ? [{ titre: "Modifier", action: true, valeur: () => null, rendu: (e) => <BoutonIcone nom="modifier" titre="Modifier l'équipement" onClick={() => setEdition({ ...e })} /> }] : [])]} />
@@ -54,7 +60,9 @@ export default function Equipements() {
         {champ("code", "Code", true)}{champ("nom", "Nom", true)}{champ("localisation", "Localisation")}{champ("categorie", "Catégorie")}
         <label>Criticité<select value={edition.criticite} onChange={(e) => setEdition({ ...edition, criticite: e.target.value })}><option value="basse">Basse</option><option value="normale">Normale</option><option value="haute">Haute</option></select></label>
         <label>État<select value={edition.etat} onChange={(e) => setEdition({ ...edition, etat: e.target.value })}>{Object.entries(ETATS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-        <Bouton type="submit" nom="enregistrer" variante="primaire">Enregistrer</Bouton>
+        <label>Statut<select value={edition.actif === false ? "non" : "oui"} onChange={(e) => setEdition({ ...edition, actif: e.target.value === "oui" })}><option value="oui">Actif</option><option value="non">Inactif (rangé, plus proposé)</option></select></label>
+        <div className="actions"><Bouton type="submit" nom="enregistrer" variante="primaire">Enregistrer</Bouton>
+          {moi.role === "super_admin" && <Bouton nom="supprimer" onClick={() => supprimer(edition)}>Supprimer</Bouton>}</div>
       </form></Modal>}
     </>
   );

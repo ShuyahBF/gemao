@@ -19,9 +19,27 @@ class Plan(BaseModel):
     prochaine_date: Optional[str] = None      # AAAA-MM-JJ ; aujourd'hui + périodicité si absent
 
 
+class ModifPlan(BaseModel):
+    titre: Optional[str] = Field(default=None, min_length=3)
+    periodicite_jours: Optional[int] = Field(default=None, ge=1, le=3650)
+    prochaine_date: Optional[str] = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    actif: Optional[bool] = None            # false = inactivé, true = réactivé
+
+
 @router.get("")
-async def lister(cid: str = Depends(client_actif)):
-    return [p async for p in db.plans.find({"client_id": cid, "actif": True}, SANS_ID).sort("prochaine_date", 1)]
+async def lister(inactifs: bool = False, cid: str = Depends(client_actif)):
+    """Plans actifs ; avec ?inactifs=true, les plans inactivés sont listés aussi (pour les réactiver)."""
+    f = {"client_id": cid} if inactifs else {"client_id": cid, "actif": True}
+    return [p async for p in db.plans.find(f, SANS_ID).sort("prochaine_date", 1)]
+
+
+@router.patch("/{pid}")
+async def modifier(pid: str, m: ModifPlan, cid: str = Depends(client_actif), _=Depends(exiger("admin", "technicien"))):
+    champs = {k: v for k, v in m.model_dump().items() if v is not None}
+    r = await db.plans.find_one_and_update({"id": pid, "client_id": cid}, {"$set": champs}, projection=SANS_ID, return_document=True) if champs else None
+    if not r:
+        raise HTTPException(404, "Plan introuvable.")
+    return r
 
 
 @router.post("", status_code=201)
@@ -44,6 +62,9 @@ async def generer(cid: str = Depends(client_actif), u: dict = Depends(exiger("ad
     aujourdhui = jour.isoformat()
     crees = []
     async for plan in db.plans.find({"client_id": cid, "actif": True, "prochaine_date": {"$lte": aujourdhui}}, SANS_ID):
+        eq = await db.equipements.find_one({"id": plan["equipement_id"], "client_id": cid}, {"actif": 1})
+        if not eq or eq.get("actif", True) is False:
+            continue                         # équipement inactif ou supprimé : aucune intervention générée
         # Réservation atomique du plan : deux clics simultanés ne créent pas deux OT
         suivante = (jour + timedelta(days=plan["periodicite_jours"])).isoformat()
         r = await db.plans.update_one({"id": plan["id"], "prochaine_date": plan["prochaine_date"]}, {"$set": {"prochaine_date": suivante}})

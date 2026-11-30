@@ -259,3 +259,46 @@ def test_modifier_equipement_et_piece_deja_crees(app_client, monde):
     mv = app_client.get(f"/api/pieces/{p['id']}/mouvements", headers=h).json()
     assert mv[0]["motif"] == "Correction de stock" and mv[0]["quantite"] == 3 and mv[0]["sens"] == "entree"
     assert app_client.patch("/api/pieces/inconnu", json={"nom": "x"}, headers=h).status_code == 404
+
+
+def test_modifier_intervention_plan_client_inactiver_et_supprimer(app_client, monde):
+    """Lot 17 : modifications, inactivation, suppression réservée au super-admin et seulement sans donnée."""
+    c, root = app_client, monde["root"]
+    h = entete(monde["Alpha"]["jeton"])
+    hr = entete(root, monde["Alpha"]["client"]["id"])
+    eq = c.post("/api/equipements", json={"code": "L17-1", "nom": "Groupe"}, headers=h).json()
+    vide = c.post("/api/equipements", json={"code": "L17-2", "nom": "Vide"}, headers=h).json()
+    # Intervention : modifiable tant qu'ouverte ; terminée / annulée = refus
+    ot = c.post("/api/interventions", json={"equipement_id": eq["id"], "titre": "Fuite d'huile"}, headers=h).json()
+    r = c.patch(f"/api/interventions/{ot['id']}", json={"titre": "Fuite d'huile moteur", "priorite": "haute"}, headers=h)
+    assert r.status_code == 200 and r.json()["priorite"] == "haute" and r.json()["titre"] == "Fuite d'huile moteur"
+    # Plan préventif : modification, inactivation, réactivation
+    pl = c.post("/api/preventif", json={"equipement_id": eq["id"], "titre": "Graissage", "periodicite_jours": 30}, headers=h).json()
+    assert c.patch(f"/api/preventif/{pl['id']}", json={"periodicite_jours": 15, "actif": False}, headers=h).json()["actif"] is False
+    assert pl["id"] not in [x["id"] for x in c.get("/api/preventif", headers=h).json()]
+    assert pl["id"] in [x["id"] for x in c.get("/api/preventif?inactifs=true", headers=h).json()]
+    assert c.patch(f"/api/preventif/{pl['id']}", json={"actif": True}, headers=h).json()["periodicite_jours"] == 15
+    # Équipement inactif : plus d'intervention possible ; suppression refusée à l'admin du client
+    assert c.patch(f"/api/equipements/{vide['id']}", json={"actif": False}, headers=h).json()["actif"] is False
+    assert c.post("/api/interventions", json={"equipement_id": vide["id"], "titre": "Test inactif"}, headers=h).status_code == 409
+    assert c.delete(f"/api/equipements/{vide['id']}", headers=h).status_code == 403
+    # Suppression super-admin : refusée avec des données (409), acceptée sans donnée
+    assert c.delete(f"/api/equipements/{eq['id']}", headers=hr).status_code == 409
+    assert c.delete(f"/api/equipements/{vide['id']}", headers=hr).status_code == 204
+    pu = c.post("/api/pieces", json={"code": "L17-P", "nom": "Bague", "stock": 2}, headers=h).json()
+    pv = c.post("/api/pieces", json={"code": "L17-V", "nom": "Neuve"}, headers=h).json()
+    c.post(f"/api/pieces/{pu['id']}/mouvement", json={"quantite": 1, "sens": "entree"}, headers=h)
+    assert c.delete(f"/api/pieces/{pu['id']}", headers=hr).status_code == 409
+    assert c.delete(f"/api/pieces/{pv['id']}", headers=hr).status_code == 204
+    # Client : modification du nom et du pays ; suppression refusée (il a des données), jamais à l'admin du client
+    cl = monde["Alpha"]["client"]["id"]
+    r = c.patch(f"/api/clients/{cl}", json={"nom": "Alpha SA", "pays": "ci"}, headers=entete(root)).json()
+    assert r["nom"] == "Alpha SA" and r["pays"] == "CI"
+    assert c.delete(f"/api/clients/{cl}", headers=entete(root)).status_code == 409
+    assert c.delete(f"/api/clients/{cl}", headers=h).status_code == 403
+    # Client sans aucune donnée : supprimé avec son administrateur de départ
+    n = c.post("/api/clients", headers=entete(root), json={"nom": "Sans Donnee", "admin_nom": "A S", "admin_email": "admin@sansdonnee.bf",
+                                                           "admin_mot_de_passe": "motdepasse-ok"})
+    assert n.status_code == 201, n.text
+    n = n.json()
+    assert c.delete(f"/api/clients/{n['id']}", headers=entete(root)).status_code == 204

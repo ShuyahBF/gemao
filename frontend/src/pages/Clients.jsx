@@ -35,6 +35,18 @@ export default function Clients() {
     toast("Rotation de la clé en cours…");
     try { setCle(await api(`/clients/${c.id}/rotation-cle`, { methode: "POST" })); setCleSawali(""); await tout(); } catch (err) { toast(err.message, "erreur"); }
   };
+  const [edition, setEdition] = useState(null);   // client en cours de modification (nom, pays, émetteur)
+  const enregistrerClient = async (e) => {
+    e.preventDefault(); const { id, nom, pays: pa, emetteur } = edition;
+    try { await api(`/clients/${id}`, { methode: "PATCH", corps: { nom, pays: pa, emetteur } }); toast("Client modifié.", "ok"); setEdition(null); await tout(); }
+    catch (err) { toast(err.message, "erreur"); }
+  };
+  // Suppression (super-administrateur) : refusée par le serveur si le client a des données ; on le suspend alors.
+  const supprimerClient = async (c) => {
+    if (!window.confirm(`Supprimer définitivement le client « ${c.nom} » ?`)) return;
+    try { await api(`/clients/${c.id}`, { methode: "DELETE" }); toast("Client supprimé.", "ok"); setEdition(null); await tout(); }
+    catch (err) { toast(err.message, "erreur"); }
+  };
   const basculer = async (c, champ) => { try { await api(`/clients/${c.id}`, { methode: "PATCH", corps: { [champ]: !c[champ] } }); await tout(); } catch (err) { toast(err.message, "erreur"); } };
   const copier = async (texte, quoi = "Texte") => { try { await navigator.clipboard.writeText(texte); toast(`${quoi} copié.`, "ok"); } catch { toast("Copie impossible : sélectionnez le texte à la main.", "erreur"); } };
   // Enregistre la clé GÉNÉRÉE PAR SAWALI pour l'émetteur de ce client
@@ -66,9 +78,18 @@ export default function Clients() {
         { titre: "Empreinte clé", valeur: (c) => c.cle_hmac_empreinte, rendu: (c) => c.cle_hmac_empreinte ? `…${c.cle_hmac_empreinte}` : "—" },
         { titre: "Actif", valeur: (c) => (c.actif ? "Oui" : "Non") }, { titre: "WhatsApp", valeur: (c) => (c.wa_actif ? "Oui" : "Non") },
         { titre: "Actions", action: true, valeur: () => null, rendu: (c) => <span className="actions">
+          <BoutonIcone nom="modifier" titre="Modifier le client" onClick={() => setEdition({ ...c })} />
           <BoutonIcone nom="lien" titre="Raccordement SAWALI (code, URL de retour, clé)" variante="accent" onClick={() => { setCle({ ...c, nom: c.nom }); setCleSawali(""); }} />
           <BoutonIcone nom="cle" titre="Générer une nouvelle clé HMAC (remplace l'ancienne)" onClick={() => rotation(c)} /><BoutonIcone nom={c.actif ? "pause" : "demarrer"} titre={c.actif ? "Suspendre le client" : "Réactiver le client"} variante={c.actif ? "" : "accent"} onClick={() => basculer(c, "actif")} />
           <BoutonIcone nom="whatsapp" titre={c.wa_actif ? "Couper WhatsApp pour ce client" : "Activer WhatsApp pour ce client"} variante={c.wa_actif ? "" : "danger"} onClick={() => basculer(c, "wa_actif")} /></span> }]} />
+      {edition && <Modal onFermer={() => setEdition(null)}><form className="carte" onSubmit={enregistrerClient}>
+        <h3>Modifier le client</h3>
+        <label>Nom<input value={edition.nom} minLength={2} required onChange={(e) => setEdition({ ...edition, nom: e.target.value })} /></label>
+        <label>Pays<select value={edition.pays} onChange={(e) => setEdition({ ...edition, pays: e.target.value })}>{pays.map((p) => <option key={p.code} value={p.code}>{p.nom} (+{p.indicatif}, {p.symbole})</option>)}</select></label>
+        <label>Émetteur SAWALI<input value={edition.emetteur || ""} required onChange={(e) => setEdition({ ...edition, emetteur: e.target.value })} /></label>
+        <p className="aide">Suspendre le client : bouton pause du tableau. La suppression n'est possible que sans aucune donnée.</p>
+        <div className="actions"><Bouton type="submit" variante="primaire" nom="enregistrer">Enregistrer</Bouton><Bouton nom="supprimer" onClick={() => supprimerClient(edition)}>Supprimer</Bouton></div>
+      </form></Modal>}
       {cle && <Modal large onFermer={() => setCle(null)}><form className="carte" onSubmit={enregistrerCle}>
         <h3><Pico nom="lien" /> Raccordement SAWALI — {cle.nom}</h3>
         <p><b>1.</b> Dans SAWALI (Transmission WA Universelle → Émetteurs), créez l'émetteur avec :</p>

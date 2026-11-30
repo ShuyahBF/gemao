@@ -17,6 +17,7 @@ class Piece(BaseModel):
     stock: float = Field(default=0, ge=0)
     seuil: float = Field(default=0, ge=0)          # alerte quand stock <= seuil
     prix_unitaire: float = Field(default=0, ge=0)  # FCFA
+    actif: bool = True
 
 
 class Mouvement(BaseModel):
@@ -33,6 +34,7 @@ class ModifPiece(BaseModel):
     stock: Optional[float] = Field(default=None, ge=0)   # correction d'inventaire : tracée comme un mouvement
     seuil: Optional[float] = Field(default=None, ge=0)
     prix_unitaire: Optional[float] = Field(default=None, ge=0)
+    actif: Optional[bool] = None
 
 
 async def sortir_stock(cid: str, piece_id: str, quantite: float, motif: str) -> dict:
@@ -95,6 +97,17 @@ async def mouvement(pid: str, m: Mouvement, cid: str = Depends(client_actif), _=
     await db.mouvements.insert_one({"id": nouvel_id(), "client_id": cid, "piece_id": pid, "sens": "entree",
                                     "quantite": m.quantite, "motif": m.motif or "Entrée", "le": maintenant()})
     return r
+
+
+@router.delete("/{pid}", status_code=204)
+async def supprimer(pid: str, cid: str = Depends(client_actif), _=Depends(exiger())):
+    """Suppression RÉSERVÉE au super-administrateur, et seulement si la pièce n'a AUCUNE donnée : sinon on l'inactive."""
+    if not await db.pieces.find_one({"id": pid, "client_id": cid}, {"_id": 1}):
+        raise HTTPException(404, "Pièce introuvable.")
+    if await db.mouvements.find_one({"client_id": cid, "piece_id": pid}, {"_id": 1}) or \
+       await db.interventions.find_one({"client_id": cid, "pieces.piece_id": pid}, {"_id": 1}):
+        raise HTTPException(409, "Cette pièce a déjà des données (mouvements ou interventions) : elle ne peut qu'être inactivée.")
+    await db.pieces.delete_one({"id": pid, "client_id": cid})
 
 
 @router.get("/{pid}/mouvements")
