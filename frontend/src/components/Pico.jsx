@@ -1,5 +1,5 @@
 import { ArrowLeft, Ban, BadgeCheck, Boxes, Building2, CalendarClock, ChevronDown, CircleCheck, CircleUser, CircleX, ClipboardList, Cog, Copy, Eye, EyeOff, Fingerprint,
-  Flame, Globe, Hourglass, KeyRound, LayoutDashboard, Link2, LockKeyhole, LogIn, LogOut, Mail, Menu, MessageCircle, Pause, Play, Plus, RefreshCw, Save, Send, Settings,
+  Flame, Globe, Hourglass, KeyRound, LayoutDashboard, Link2, LockKeyhole, LogIn, LogOut, Mail, Menu, MessageCircle, Pause, Pencil, Play, Plus, RefreshCw, Save, Send, Settings,
   ShieldCheck, Smartphone, Trash2, UserCheck, Users, Wrench, X, Circle } from "lucide-react";
 
 // Pictogrammes de GeMAO (règle 15 : chaque action porte un pictogramme ; règle du propriétaire : pictogrammes expressifs plutôt que gros boutons).
@@ -8,7 +8,7 @@ const ICONES = {
   parametres: Settings, clients: Building2, compte: CircleUser, retour: ArrowLeft, interdit: Ban, valide: BadgeCheck, bas: ChevronDown, ok: CircleCheck, non: CircleX,
   liste: ClipboardList, copier: Copy, voir: Eye, masquer: EyeOff, empreinte: Fingerprint, urgent: Flame, monde: Globe, attente: Hourglass, cle: KeyRound,
   lien: Link2, verrou: LockKeyhole, entrer: LogIn, sortir: LogOut, courrier: Mail, menu: Menu, pause: Pause, demarrer: Play, ajouter: Plus, actualiser: RefreshCw,
-  enregistrer: Save, envoyer: Send, bouclier: ShieldCheck, telephone: Smartphone, supprimer: Trash2, affecter: UserCheck, fermer: X,
+  enregistrer: Save, envoyer: Send, bouclier: ShieldCheck, telephone: Smartphone, supprimer: Trash2, modifier: Pencil, affecter: UserCheck, fermer: X,
 };
 
 export function Pico({ nom, taille = 18, ...reste }) {

@@ -5,6 +5,7 @@ import { useToast } from "../components/Toasts.jsx";
 import Entete from "../components/Entete.jsx";
 import { BoutonIcone, Bouton, Pico } from "../components/Pico.jsx";
 import Tableau from "../components/Tableau.jsx";
+import Modal from "../components/Modal.jsx";
 import { useMoi } from "../App.jsx";
 
 const ETATS = { en_service: "En service", en_panne: "En panne", hors_service: "Hors service" };
@@ -13,6 +14,7 @@ export default function Equipements() {
   const { lignes, charger, erreur } = useListe("/equipements");
   const moi = useMoi(); const toast = useToast();
   const [f, setF] = useState({ code: "", nom: "", localisation: "", categorie: "", criticite: "normale" });
+  const [edition, setEdition] = useState(null);   // équipement en cours de modification (copie du formulaire)
   const peutEcrire = moi.role !== "demandeur";
   const ajouter = async (e) => {
     e.preventDefault();
@@ -20,6 +22,15 @@ export default function Equipements() {
     catch (err) { toast(err.message, "erreur"); }
   };
   const changerEtat = async (eq, etat) => { try { await api(`/equipements/${eq.id}`, { methode: "PATCH", corps: { etat } }); charger(); } catch (err) { toast(err.message, "erreur"); } };
+  // Enregistre la modification (code, nom, localisation, catégorie, criticité, état) puis relit la liste.
+  const enregistrer = async (e) => {
+    e.preventDefault();
+    const { id, code, nom, localisation, categorie, criticite, etat } = edition;
+    try { await api(`/equipements/${id}`, { methode: "PATCH", corps: { code, nom, localisation: localisation || "", categorie: categorie || "", criticite, etat } });
+      toast("Équipement modifié.", "ok"); setEdition(null); charger(); }
+    catch (err) { toast(err.message, "erreur"); }
+  };
+  const champ = (k, lib, req) => <label>{lib}<input value={edition[k] || ""} required={req} onChange={(e) => setEdition({ ...edition, [k]: e.target.value })} /></label>;
   return (
     <>
       <Entete titre="Équipements" charger={charger} unite="équipement(s)" />
@@ -36,7 +47,15 @@ export default function Equipements() {
         { titre: "Code", valeur: (e) => e.code }, { titre: "Nom", valeur: (e) => e.nom }, { titre: "Localisation", valeur: (e) => e.localisation },
         { titre: "Catégorie", valeur: (e) => e.categorie }, { titre: "Criticité", valeur: (e) => e.criticite },
         { titre: "État", valeur: (e) => ETATS[e.etat], rendu: (e) => peutEcrire
-            ? <select value={e.etat} onChange={(x) => changerEtat(e, x.target.value)}>{Object.entries(ETATS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select> : ETATS[e.etat] }]} />
+            ? <select value={e.etat} onChange={(x) => changerEtat(e, x.target.value)}>{Object.entries(ETATS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select> : ETATS[e.etat] },
+        ...(peutEcrire ? [{ titre: "Modifier", action: true, valeur: () => null, rendu: (e) => <BoutonIcone nom="modifier" titre="Modifier l'équipement" onClick={() => setEdition({ ...e })} /> }] : [])]} />
+      {edition && <Modal onFermer={() => setEdition(null)}><form className="carte" onSubmit={enregistrer}>
+        <h3>Modifier l'équipement</h3>
+        {champ("code", "Code", true)}{champ("nom", "Nom", true)}{champ("localisation", "Localisation")}{champ("categorie", "Catégorie")}
+        <label>Criticité<select value={edition.criticite} onChange={(e) => setEdition({ ...edition, criticite: e.target.value })}><option value="basse">Basse</option><option value="normale">Normale</option><option value="haute">Haute</option></select></label>
+        <label>État<select value={edition.etat} onChange={(e) => setEdition({ ...edition, etat: e.target.value })}>{Object.entries(ETATS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+        <Bouton type="submit" nom="enregistrer" variante="primaire">Enregistrer</Bouton>
+      </form></Modal>}
     </>
   );
 }

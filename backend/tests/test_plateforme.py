@@ -243,3 +243,19 @@ def test_reinitialisation_mot_de_passe(app_client, monde):
     root = monde["root"]
     r2 = app_client.post(f"/api/utilisateurs/{u['id']}/reinitialiser-mot-de-passe", headers=entete(root, z["client"]["id"]))
     assert r2.status_code == 200 and r2.json()["mot_de_passe_temporaire"] != temp
+
+
+def test_modifier_equipement_et_piece_deja_crees(app_client, monde):
+    """Un équipement / une pièce existants se modifient ; le code reste unique ; la correction de stock est tracée."""
+    h = entete(monde["Alpha"]["jeton"])
+    a = app_client.post("/api/equipements", json={"code": "MOD-1", "nom": "Pompe"}, headers=h).json()
+    app_client.post("/api/equipements", json={"code": "MOD-2", "nom": "Autre"}, headers=h)
+    r = app_client.patch(f"/api/equipements/{a['id']}", json={"code": "MOD-9", "nom": "Pompe B", "etat": "en_panne"}, headers=h)
+    assert r.status_code == 200 and r.json()["code"] == "MOD-9" and r.json()["etat"] == "en_panne"
+    assert app_client.patch(f"/api/equipements/{a['id']}", json={"code": "MOD-2"}, headers=h).status_code == 409
+    p = app_client.post("/api/pieces", json={"code": "PM-1", "nom": "Joint", "stock": 5}, headers=h).json()
+    r = app_client.patch(f"/api/pieces/{p['id']}", json={"nom": "Joint torique", "stock": 8, "seuil": 2, "prix_unitaire": 150}, headers=h).json()
+    assert r["nom"] == "Joint torique" and r["stock"] == 8 and r["seuil"] == 2 and r["prix_unitaire"] == 150
+    mv = app_client.get(f"/api/pieces/{p['id']}/mouvements", headers=h).json()
+    assert mv[0]["motif"] == "Correction de stock" and mv[0]["quantite"] == 3 and mv[0]["sens"] == "entree"
+    assert app_client.patch("/api/pieces/inconnu", json={"nom": "x"}, headers=h).status_code == 404

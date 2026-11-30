@@ -5,6 +5,7 @@ import { useToast } from "../components/Toasts.jsx";
 import Entete from "../components/Entete.jsx";
 import { BoutonIcone, Bouton, Pico } from "../components/Pico.jsx";
 import Tableau from "../components/Tableau.jsx";
+import Modal from "../components/Modal.jsx";
 import { useMoi } from "../App.jsx";
 
 export default function Stock() {
@@ -13,6 +14,7 @@ export default function Stock() {
   const { devise } = useMoi();
   const vierge = { code: "", nom: "", stock: 0, seuil: 0, prix_unitaire: 0 };
   const [f, setF] = useState(vierge);
+  const [edition, setEdition] = useState(null);   // pièce en cours de modification
   const ajouter = async (e) => {
     e.preventDefault();
     try { await api("/pieces", { methode: "POST", corps: { ...f, stock: +f.stock, seuil: +f.seuil, prix_unitaire: +f.prix_unitaire } }); toast("Pièce ajoutée.", "ok"); setF(vierge); charger(); }
@@ -24,6 +26,15 @@ export default function Stock() {
     try { await api(`/pieces/${p.id}/mouvement`, { methode: "POST", corps: { quantite: q, sens } }); toast("Mouvement enregistré.", "ok"); charger(); }
     catch (err) { toast(err.message, "erreur"); }
   };
+  // Enregistre la modification ; un nouveau stock = correction d'inventaire (le serveur trace le mouvement).
+  const enregistrer = async (e) => {
+    e.preventDefault();
+    const { id, code, nom, unite, stock, seuil, prix_unitaire } = edition;
+    try { await api(`/pieces/${id}`, { methode: "PATCH", corps: { code, nom, unite, stock: +stock, seuil: +seuil, prix_unitaire: +prix_unitaire } });
+      toast("Pièce modifiée.", "ok"); setEdition(null); charger(); }
+    catch (err) { toast(err.message, "erreur"); }
+  };
+  const ch = (k, lib, type = "text") => <label>{lib}<input type={type} min="0" step="any" required value={edition[k] ?? ""} onChange={(e) => setEdition({ ...edition, [k]: e.target.value })} /></label>;
   const num = (k, ph) => <input type="number" min="0" step="any" placeholder={ph} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />;
   return (
     <>
@@ -40,7 +51,12 @@ export default function Stock() {
         { titre: "Stock", valeur: (p) => p.stock, nombre: true, rendu: (p) => <b className={p.stock <= p.seuil ? "alerte-texte" : ""}>{p.stock}</b> },
         { titre: "Seuil", valeur: (p) => p.seuil, nombre: true },
         { titre: `Prix (${devise})`, valeur: (p) => p.prix_unitaire, nombre: true, rendu: (p) => p.prix_unitaire.toLocaleString("fr-FR") },
-        { titre: "Mouvement", action: true, valeur: () => null, rendu: (p) => <span className="actions"><BoutonIcone nom="ajouter" titre="Entrée de stock" variante="accent" onClick={() => mouvement(p, "entree")} /><BoutonIcone nom="bas" titre="Sortie de stock" onClick={() => mouvement(p, "sortie")} /></span> }]} />
+        { titre: "Mouvement", action: true, valeur: () => null, rendu: (p) => <span className="actions"><BoutonIcone nom="ajouter" titre="Entrée de stock" variante="accent" onClick={() => mouvement(p, "entree")} /><BoutonIcone nom="bas" titre="Sortie de stock" onClick={() => mouvement(p, "sortie")} /><BoutonIcone nom="modifier" titre="Modifier la pièce" onClick={() => setEdition({ ...p })} /></span> }]} />
+      {edition && <Modal onFermer={() => setEdition(null)}><form className="carte" onSubmit={enregistrer}>
+        <h3>Modifier la pièce</h3>
+        {ch("code", "Code")}{ch("nom", "Nom")}{ch("unite", "Unité")}{ch("stock", "Stock (correction d'inventaire)", "number")}{ch("seuil", "Seuil d'alerte", "number")}{ch("prix_unitaire", `Prix unitaire (${devise})`, "number")}
+        <Bouton type="submit" nom="enregistrer" variante="primaire">Enregistrer</Bouton>
+      </form></Modal>}
     </>
   );
 }
