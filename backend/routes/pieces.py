@@ -25,6 +25,16 @@ class Mouvement(BaseModel):
     motif: Optional[str] = None
 
 
+class ModifPiece(BaseModel):
+    """Modification d'une pièce existante : tout champ absent reste inchangé."""
+    code: Optional[str] = Field(default=None, min_length=1, max_length=40)
+    nom: Optional[str] = Field(default=None, min_length=1, max_length=120)
+    unite: Optional[str] = Field(default=None, min_length=1, max_length=30)
+    stock: Optional[float] = Field(default=None, ge=0)   # correction d'inventaire : tracée comme un mouvement
+    seuil: Optional[float] = Field(default=None, ge=0)
+    prix_unitaire: Optional[float] = Field(default=None, ge=0)
+
+
 async def sortir_stock(cid: str, piece_id: str, quantite: float, motif: str) -> dict:
     """Sortie ATOMIQUE : le filtre « stock >= quantité » empêche tout stock négatif, même en concurrence."""
     # On relit l'état AVANT la mise à jour (return_document=False) et on calcule l'état après : plus robuste
@@ -52,6 +62,26 @@ async def creer(p: Piece, cid: str = Depends(client_actif), _=Depends(exiger("ad
     doc["code"] = p.code.strip()
     await db.pieces.insert_one(dict(doc))
     return doc
+
+
+@router.patch("/{pid}")
+async def modifier(pid: str, m: ModifPiece, cid: str = Depends(client_actif), _=Depends(exiger("admin", "technicien"))):
+    """Modifie une pièce déjà créée. Un changement de STOCK est une correction d'inventaire : le mouvement est tracé."""
+    avant = await db.pieces.find_one({"id": pid, "client_id": cid}, SANS_ID)
+    if not avant:
+        raise HTTPException(404, "Pièce introuvable.")
+    champs = {k: v for k, v in m.model_dump().items() if v is not None}
+    if "code" in champs:
+        champs["code"] = champs["code"].strip()
+        if await db.pieces.find_one({"client_id": cid, "code": champs["code"], "id": {"$ne": pid}}):
+            raise HTTPException(409, "Ce code pièce existe déjà.")
+    if champs:
+        await db.pieces.update_one({"id": pid, "client_id": cid}, {"$set": champs})
+    ecart = champs.get("stock", avant["stock"]) - avant["stock"]
+    if ecart:   # trace de la correction (entrée si le stock monte, sortie s'il baisse)
+        await db.mouvements.insert_one({"id": nouvel_id(), "client_id": cid, "piece_id": pid, "sens": "entree" if ecart > 0 else "sortie",
+                                        "quantite": abs(ecart), "motif": "Correction de stock", "le": maintenant()})
+    return await db.pieces.find_one({"id": pid, "client_id": cid}, SANS_ID)
 
 
 @router.post("/{pid}/mouvement")

@@ -21,7 +21,8 @@ class Equipement(BaseModel):
 
 
 class ModifEquipement(BaseModel):
-    nom: Optional[str] = None
+    code: Optional[str] = Field(default=None, min_length=1, max_length=40)
+    nom: Optional[str] = Field(default=None, min_length=1, max_length=120)
     localisation: Optional[str] = None
     categorie: Optional[str] = None
     criticite: Optional[str] = Field(default=None, pattern="^(basse|normale|haute)$")
@@ -46,6 +47,11 @@ async def creer(e: Equipement, cid: str = Depends(client_actif), _=Depends(exige
 @router.patch("/{eid}")
 async def modifier(eid: str, m: ModifEquipement, cid: str = Depends(client_actif), _=Depends(exiger("admin", "technicien"))):
     champs = {k: v for k, v in m.model_dump().items() if v is not None}
+    if "code" in champs:
+        # Le code reste UNIQUE pour le client : on refuse celui d'un AUTRE équipement.
+        champs["code"] = champs["code"].strip()
+        if await db.equipements.find_one({"client_id": cid, "code": champs["code"], "id": {"$ne": eid}}):
+            raise HTTPException(409, "Ce code équipement existe déjà.")
     r = await db.equipements.find_one_and_update({"id": eid, "client_id": cid}, {"$set": champs},
                                                  projection=SANS_ID, return_document=True) if champs else None
     if not r:
