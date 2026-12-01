@@ -95,3 +95,6 @@ GeMAO = GMAO multi-clients (FastAPI + MongoDB + React) ; chaque client a son ém
 - **Planning** : `GET /preventif/planning?du&au&clientele_id` (échéances des plans actifs + interventions ouvertes ayant une date prévue ; 400 jours au plus) alimente `components/PlanningMaintenance.jsx` : `Calendrier` (mois, 6 semaines, clic sur un jour = détail) et `Gantt` (lignes regroupées par client, barres de `duree_jours`, échelle 30 / 60 / 90 jours). Boutons Actualiser avec toasts (règle 17).
 - **Bulles flottantes** (`BullesFlottantes` dans `App.jsx`) : Interventions (avec le nombre d'ouvertes), Maintenance préventive et WhatsApp ne sont plus dans la barre du haut.
 - Tests : `tests/test_clientele_planning.py` (entités neuves propres au fichier : le « monde » de la session est partagé).
+
+## Import en lot de la clientèle (lot 22, propriétaire 01/12/2026)
+- Clientèle → « Importer » (`Import` dans `pages/Clientele.jsx`) : fichier CSV d'Excel lu dans le navigateur (`lib/importClientele.js`, testé : séparateur ; , ou tabulation, titres sans accents, virgule décimale, type par clé ou libellé), aperçu ligne par ligne, puis `POST /clientele/import` (500 lignes au plus, chaque ligne validée séparément, doublon de nom ignoré ou mis à jour au choix, une cellule vide n'efface rien). Modèle CSV téléchargeable. Test : `tests/importClientele.test.mjs`, `test_import_en_lot`.

@@ -69,3 +69,21 @@ def test_planning_calendrier_et_gantt(app_client, duo):
     # Période invalide ou trop longue
     assert app_client.get("/api/preventif/planning?du=2026-01-01&au=2028-01-01", headers=a).status_code == 400
     assert app_client.get("/api/preventif/planning?du=bonjour&au=2026-01-01", headers=a).status_code == 400
+
+
+def test_import_en_lot(app_client, duo):
+    a = duo["Zeta"]
+    lignes = [{"nom": "Import Un", "type": "sante", "telephone": "70 00 00 01", "ville": "Bobo"},
+              {"nom": "Import Deux", "latitude": 12.3, "longitude": -1.5},
+              {"nom": "I", "type": "sante"},                                # nom trop court : refusée
+              {"nom": "Import Trois", "type": "inconnu"},                  # type hors liste : refusée
+              {"nom": "import un"}]                                         # doublon du fichier (casse ignorée)
+    r = app_client.post("/api/clientele/import", headers=a, json={"lignes": lignes}).json()
+    assert (r["crees"], r["mis_a_jour"], r["rejetes"]) == (2, 0, 3)
+    assert {d["ligne"] for d in r["details"]} == {3, 4, 5}
+    # Second passage avec mise à jour : une cellule vide n'efface rien
+    r2 = app_client.post("/api/clientele/import", headers=a, json={"lignes": [{"nom": "Import Un", "ville": "", "adresse": "Rue 5"}], "mettre_a_jour": True}).json()
+    assert r2["mis_a_jour"] == 1
+    fiche = next(c for c in app_client.get("/api/clientele", headers=a).json() if c["nom"] == "Import Un")
+    assert fiche["ville"] == "Bobo" and fiche["adresse"] == "Rue 5"
+    assert app_client.post("/api/clientele/import", headers=a, json={"lignes": [{"nom": f"C{n}"} for n in range(501)]}).status_code == 422
