@@ -5,11 +5,12 @@ import { useToast } from "./Toasts.jsx";
 import { Fenetre, PiedEnregistrer, Section, Champ, Onglets } from "./Formulaire.jsx";
 import { Bouton, BoutonIcone, Pico } from "./Pico.jsx";
 import ImageProtegee from "./ImageProtegee.jsx";
+import SaisieAssistee from "./SaisieAssistee.jsx";
 
 const ETATS = { en_service: "En service", en_panne: "En panne", hors_service: "Hors service" };
 const STATUT_OT = { demande: "Demande", planifiee: "Planifiée", en_cours: "En cours", terminee: "Terminée", annulee: "Annulée" };
 const STATUT_PIECE = { en_retard: ["retard", "À remplacer (en retard)"], a_prevoir: ["prevoir", "À prévoir sous 30 jours"], ok: ["bon", "Dans le cycle"] };
-const VIERGE = { code: "", nom: "", fabricant: "", modele: "", numero_serie: "", categorie: "", localisation: "", criticite: "normale", etat: "en_service", actif: true,
+const VIERGE = { code: "", nom: "", domaine: "", fabricant: "", modele: "", numero_serie: "", categorie: "", localisation: "", criticite: "normale", etat: "en_service", actif: true,
   date_mise_en_service: "", duree_vie_ans: "", garantie_fin: "", notes: "", pieces_liees: [] };
 
 // Vie de l'équipement (%) d'après la mise en service et la durée de vie prévue ; null si les deux dates manquent.
@@ -30,6 +31,10 @@ export default function FicheEquipement({ equipement, peutEcrire, superAdmin, on
   const [onglet, setOnglet] = useState("identite");
   const modifie = JSON.stringify(f) !== JSON.stringify(depart);
   const maj = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const [domaines, setDomaines] = useState([]);                // liste finie des domaines (règle 10 : liste déroulante)
+  useEffect(() => { api("/referentiel/domaines").then(setDomaines).catch(() => {}); }, []);
+  // Un modèle connu du référentiel pré-remplit le fabricant et la catégorie (seulement s'ils sont vides : jamais d'écrasement).
+  const modeleChoisi = (m) => setF((a) => ({ ...a, fabricant: a.fabricant || m.fabricant || "", categorie: a.categorie || m.categorie || "", domaine: a.domaine || m.domaine || "" }));
   const id = cree?.id;
   const v = vie(f);
 
@@ -68,10 +73,12 @@ export default function FicheEquipement({ equipement, peutEcrire, superAdmin, on
         <Section titre="Identification" icone="ref" couleur="#2563eb">
           <Champ libelle="Code" icone="ref" requis><input value={f.code} onChange={maj("code")} required maxLength={40} placeholder="GEN-1" disabled={!peutEcrire} /></Champ>
           <Champ libelle="Nom" icone="equipements" requis><input value={f.nom} onChange={maj("nom")} required maxLength={120} placeholder="Groupe électrogène 1" disabled={!peutEcrire} /></Champ>
-          <Champ libelle="Fabricant" icone="fabricant"><input value={f.fabricant} onChange={maj("fabricant")} maxLength={120} placeholder="Atlas Copco" disabled={!peutEcrire} /></Champ>
-          <Champ libelle="Modèle" icone="modele"><input value={f.modele} onChange={maj("modele")} maxLength={120} placeholder="GA 30" disabled={!peutEcrire} /></Champ>
-          <Champ libelle="Numéro de série" icone="serie"><input value={f.numero_serie} onChange={maj("numero_serie")} maxLength={80} placeholder="AIF 123456" disabled={!peutEcrire} /></Champ>
-          <Champ libelle="Catégorie" icone="categories"><input value={f.categorie} onChange={maj("categorie")} placeholder="Biomédical, Énergie…" disabled={!peutEcrire} /></Champ>
+          <Champ libelle="Domaine" icone="categories" aide="Oriente les suggestions de fabricant, modèle et catégorie."><select value={f.domaine} onChange={maj("domaine")} disabled={!peutEcrire}>
+            <option value="">— Choisir —</option>{domaines.map((d) => <option key={d.code} value={d.code}>{d.nom}</option>)}</select></Champ>
+          <Champ libelle="Catégorie" icone="categories"><SaisieAssistee type="categorie" domaine={f.domaine} valeur={f.categorie} onChange={(v) => setF({ ...f, categorie: v })} placeholder="Autoclave, groupe électrogène…" maxLength={120} disabled={!peutEcrire} /></Champ>
+          <Champ libelle="Fabricant" icone="fabricant" aide="Suggestions du référentiel ; une saisie libre est acceptée."><SaisieAssistee type="fabricant" domaine={f.domaine} valeur={f.fabricant} onChange={(v) => setF({ ...f, fabricant: v })} maxLength={120} placeholder="Atlas Copco" disabled={!peutEcrire} /></Champ>
+          <Champ libelle="Modèle" icone="modele"><SaisieAssistee type="modele" domaine={f.domaine} fabricant={f.fabricant} valeur={f.modele} onChange={(v) => setF({ ...f, modele: v })} onChoisi={modeleChoisi} maxLength={120} placeholder="GA 30" disabled={!peutEcrire} /></Champ>
+          <Champ libelle="Numéro de série" icone="serie" large><input value={f.numero_serie} onChange={maj("numero_serie")} maxLength={80} placeholder="AIF 123456" disabled={!peutEcrire} /></Champ>
         </Section>
         <Section titre="Exploitation" icone="etat" couleur="var(--accent)">
           <Champ libelle="Localisation" icone="lieu" large><input value={f.localisation} onChange={maj("localisation")} placeholder="Bâtiment A, salle des machines" disabled={!peutEcrire} /></Champ>

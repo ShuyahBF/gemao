@@ -6,6 +6,7 @@ import { installerSecuriteEcran } from "./lib/securiteEcran.js";
 import { FournisseurToasts } from "./components/Toasts.jsx";
 import { BoutonIcone, Pico } from "./components/Pico.jsx";
 import Version from "./components/Version.jsx";
+import AvisMiseAJour from "./components/AvisMiseAJour.jsx";
 import Connexion from "./pages/Connexion.jsx";
 import ConnexionGoogle from "./pages/ConnexionGoogle.jsx";
 import NouveauMotDePasse from "./pages/NouveauMotDePasse.jsx";
@@ -13,6 +14,7 @@ import MonCompte from "./pages/MonCompte.jsx";
 import TableauDeBord from "./pages/TableauDeBord.jsx";
 import Equipements from "./pages/Equipements.jsx";
 import Catalogue from "./pages/Catalogue.jsx";
+import Referentiel from "./pages/Referentiel.jsx";
 import Interventions from "./pages/Interventions.jsx";
 import Stock from "./pages/Stock.jsx";
 import Preventif from "./pages/Preventif.jsx";
@@ -36,6 +38,7 @@ const MENU = [
   ["/whatsapp", "WhatsApp", "whatsapp", ["admin", "technicien"]],
   ["/parametres", "paramètres", "parametres", ["admin"]],
   ["/clients", "clients et clés HMAC", "clients", ["super_admin"]],
+  ["/referentiel", "référentiel", "liste", ["super_admin"]],
 ];
 
 function initiales(nom = "") { return nom.split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0].toUpperCase()).join("") || "?"; }
@@ -68,7 +71,7 @@ function Cadre() {
   // Devise affichée = celle du pays du client (super-administrateur : du client choisi)
   const devise = moi.client?.devise || clients.find((c) => c.id === session.client())?.devise || "FCFA";
   const sortir = () => { session.definir(""); session.choisirClient(""); nav("/connexion"); };
-  const entrees = MENU.filter(([a, , , roles]) => superAdmin ? (a === "/clients" || a === "/parametres" || (session.client() && roles.includes("admin"))) : roles.includes(moi.role));
+  const entrees = MENU.filter(([a, , , roles]) => superAdmin ? (a === "/clients" || a === "/referentiel" || a === "/parametres" || (session.client() && roles.includes("admin"))) : roles.includes(moi.role));
   const aller = (a) => { setMenuOuvert(false); nav(a); };
   const lien = (a, l, ico, classe) => (
     <NavLink key={a} to={a} end={a === "/"} className={classe} onClick={() => setTiroir(false)} title={titreMenu(l)}>
@@ -77,6 +80,7 @@ function Cadre() {
   return (
     <Moi.Provider value={{ ...moi, devise, rechargerClients }}>
       <div className="page">
+        <AvisMiseAJour />
         <header className="barre">
           <BoutonIcone nom="menu" titre="Ouvrir le menu" className="burger" onClick={() => setTiroir(true)} />
           <NavLink to="/" className="logo" aria-label="GeMAO, accueil"><span className="marque"><Pico nom="equipements" taille={18} /></span><span>Ge<b>MAO</b></span></NavLink>
@@ -143,6 +147,7 @@ export default function App() {
             <Route path="utilisateurs" element={<Utilisateurs />} />
             <Route path="whatsapp" element={<WhatsApp />} />
             <Route path="clients" element={<Clients />} />
+            <Route path="referentiel" element={<Referentiel />} />
             <Route path="parametres" element={<Parametres />} />
             <Route path="mon-compte" element={<MonCompte />} />
           </Route>

@@ -79,3 +79,13 @@ GeMAO = GMAO multi-clients (FastAPI + MongoDB + React) ; chaque client a son ém
   libellés en majuscules fines AU-DESSUS des champs, pictogramme coloré dans chaque champ, astérisque orange sur les champs obligatoires, aide sous le champ, focus coloré, pied avec « Modifié, non enregistré » (règle 15). Jamais de formulaire en ligne ni de fenêtre à champs nus.
 - Une seule fenêtre sert à créer ET à modifier (bouton « Nouveau … » dans l'en-tête de page, crayon dans la ligne). Largeur 36 rem (règle 11).
 - Équipement : fiche à onglets (Identité, Pièces, Historique, Photos, Documents) ; photos et documents en base (`routes/fichiers.py`, signature contrôlée, 3 Mo / 8 Mo, 40 par équipement), servis seulement à un utilisateur connecté du même client ; catalogue du client dans « Catalogue ».
+
+## Ergonomie et convivialité (recommandations du propriétaire, 01/12/2026 : « ajoute mes recommandations aux règles »)
+- **Saisie assistée, jamais bloquée** : tout champ dont les valeurs courantes sont connues (fabricant, modèle, catégorie…) propose des suggestions (`components/SaisieAssistee.jsx`, référentiel `routes/referentiel.py`) mais accepte une saisie libre ;
+  un modèle connu pré-remplit les champs liés SANS écraser ce que l'utilisateur a déjà saisi. Ce que les clients saisissent enrichit le référentiel (noms seulement, jamais de donnée d'un client).
+- **Listes** : liste finie = liste déroulante (règle 10) ; plus d'une dizaine d'options = liste déroulante (choisir puis configurer l'élément), jamais toutes les options empilées sur la page.
+- **Import de données externes** (openFDA…) : action explicite du super-administrateur en trois temps — chercher, cocher, importer ; jamais d'import en bloc aveugle ; toast « … en cours » puis résultat (règle 17).
+- **Nouvelle version** : un bandeau (`components/AvisMiseAJour.jsx`) prévient l'utilisateur dès qu'une version plus récente est déployée (contrôle toutes les 5 minutes et au retour sur l'onglet) avec « Actualiser maintenant » / « Plus tard » ; personne ne reste sur une page périmée sans le savoir.
+- **Une fenêtre, un geste** : « Nouveau … » dans l'en-tête, crayon dans la ligne, même fenêtre pour créer et modifier, onglets pour les fiches riches (règle 16) ; pictogrammes expressifs plutôt que gros boutons.
+- **Outils et scripts livrés** : compte rendu concis (ce que fait l'outil, pas le détail de l'implémentation) pour garder une vue d'ensemble.
+- **Référentiel** : sources et rôle de chaque domaine décrits dans `referentiel_donnees.py` ; gestion (ajout, désactivation, suppression, import) par le super-administrateur dans « Référentiel ».

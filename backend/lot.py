@@ -4,6 +4,6 @@ LOT = numéro de la PR fusionnée ; à mettre à jour à CHAQUE déploiement (ce
 du service Render, qui ne redéploie un `rootDir` que si un fichier de son dossier change).
 VERSION = compteur de déploiements « 1.N » : +1 à chaque déploiement.
 Une nouveauté portant le MÊME numéro de lot doit exister dans nouveautes.py (test test_regle_nouveautes)."""
-LOT = "19"
-VERSION = "1.19"
-LOT_LIBELLE = "Fiche équipement complète, catalogue, fenêtres professionnelles"
+LOT = "20"
+VERSION = "1.20"
+LOT_LIBELLE = "Référentiel des équipements, avis de nouvelle version"

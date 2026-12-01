@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from db import SANS_ID, db
+from routes.referentiel import enrichir
 from outils import client_actif, date_locale, exiger, maintenant, nouvel_id, utilisateur_courant
 
 router = APIRouter(prefix="/equipements", tags=["equipements"], dependencies=[Depends(utilisateur_courant)])
@@ -32,6 +33,7 @@ class Equipement(BaseModel):
     criticite: str = Field(default="normale", pattern="^(basse|normale|haute)$")
     etat: str = Field(default="en_service", pattern=ETATS)
     actif: bool = True                      # « inactif » = rangé, plus proposé pour de nouvelles interventions
+    domaine: Optional[str] = Field(default=None, pattern=r"^(medical|laboratoire|energie|froid|industrie|batiment|informatique|autre)?$")
     numero_serie: Optional[str] = Field(default=None, max_length=80)
     modele: Optional[str] = Field(default=None, max_length=120)
     fabricant: Optional[str] = Field(default=None, max_length=120)
@@ -50,6 +52,7 @@ class ModifEquipement(BaseModel):
     criticite: Optional[str] = Field(default=None, pattern="^(basse|normale|haute)$")
     etat: Optional[str] = Field(default=None, pattern=ETATS)
     actif: Optional[bool] = None
+    domaine: Optional[str] = Field(default=None, pattern=r"^(medical|laboratoire|energie|froid|industrie|batiment|informatique|autre)?$")
     numero_serie: Optional[str] = Field(default=None, max_length=80)
     modele: Optional[str] = Field(default=None, max_length=120)
     fabricant: Optional[str] = Field(default=None, max_length=120)
@@ -84,6 +87,7 @@ async def creer(e: Equipement, cid: str = Depends(client_actif), _=Depends(exige
     doc["code"] = e.code.strip()
     doc["pieces_liees"] = await _verifier_pieces(cid, e.pieces_liees or [])
     await db.equipements.insert_one(dict(doc))
+    await enrichir(doc.get("domaine") or "", doc.get("fabricant") or "", doc.get("modele") or "", doc.get("categorie") or "")   # alimente le référentiel
     return doc
 
 
@@ -101,6 +105,7 @@ async def modifier(eid: str, m: ModifEquipement, cid: str = Depends(client_actif
                                                  projection=SANS_ID, return_document=True) if champs else None
     if not r:
         raise HTTPException(404, "Équipement introuvable.")
+    await enrichir(r.get("domaine") or "", r.get("fabricant") or "", r.get("modele") or "", r.get("categorie") or "")
     return r
 
 
