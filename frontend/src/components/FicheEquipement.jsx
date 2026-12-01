@@ -10,7 +10,7 @@ import SaisieAssistee from "./SaisieAssistee.jsx";
 const ETATS = { en_service: "En service", en_panne: "En panne", hors_service: "Hors service" };
 const STATUT_OT = { demande: "Demande", planifiee: "Planifiée", en_cours: "En cours", terminee: "Terminée", annulee: "Annulée" };
 const STATUT_PIECE = { en_retard: ["retard", "À remplacer (en retard)"], a_prevoir: ["prevoir", "À prévoir sous 30 jours"], ok: ["bon", "Dans le cycle"] };
-const VIERGE = { code: "", nom: "", domaine: "", fabricant: "", modele: "", numero_serie: "", categorie: "", localisation: "", criticite: "normale", etat: "en_service", actif: true,
+const VIERGE = { code: "", nom: "", domaine: "", fabricant: "", modele: "", numero_serie: "", categorie: "", localisation: "", clientele_id: "", criticite: "normale", etat: "en_service", actif: true,
   date_mise_en_service: "", duree_vie_ans: "", garantie_fin: "", notes: "", pieces_liees: [] };
 
 // Vie de l'équipement (%) d'après la mise en service et la durée de vie prévue ; null si les deux dates manquent.
@@ -35,6 +35,8 @@ export default function FicheEquipement({ equipement, peutEcrire, superAdmin, on
   useEffect(() => { api("/referentiel/domaines").then(setDomaines).catch(() => {}); }, []);
   // Un modèle connu du référentiel pré-remplit le fabricant et la catégorie (seulement s'ils sont vides : jamais d'écrasement).
   const modeleChoisi = (m) => setF((a) => ({ ...a, fabricant: a.fabricant || m.fabricant || "", categorie: a.categorie || m.categorie || "", domaine: a.domaine || m.domaine || "" }));
+  const [clientele, setClientele] = useState([]);
+  useEffect(() => { api("/clientele").then(setClientele).catch(() => {}); }, []);     // clients finaux de l'entité (liste déroulante)
   const id = cree?.id;
   const v = vie(f);
 
@@ -81,6 +83,10 @@ export default function FicheEquipement({ equipement, peutEcrire, superAdmin, on
           <Champ libelle="Numéro de série" icone="serie" large><input value={f.numero_serie} onChange={maj("numero_serie")} maxLength={80} placeholder="AIF 123456" disabled={!peutEcrire} /></Champ>
         </Section>
         <Section titre="Exploitation" icone="etat" couleur="var(--accent)">
+          <Champ libelle="Client" icone="clientele" large aide="Le client final chez qui se trouve l'équipement (voir l'onglet Clientèle).">
+            <select value={f.clientele_id} onChange={maj("clientele_id")} disabled={!peutEcrire}>
+              <option value="">— Aucun client —</option>
+              {clientele.filter((c) => c.actif !== false || c.id === f.clientele_id).map((c) => <option key={c.id} value={c.id}>{c.nom}{c.ville ? ` — ${c.ville}` : ""}</option>)}</select></Champ>
           <Champ libelle="Localisation" icone="lieu" large><input value={f.localisation} onChange={maj("localisation")} placeholder="Bâtiment A, salle des machines" disabled={!peutEcrire} /></Champ>
           <Champ libelle="Criticité" icone="criticite"><select value={f.criticite} onChange={maj("criticite")} disabled={!peutEcrire}><option value="basse">Basse</option><option value="normale">Normale</option><option value="haute">Haute</option></select></Champ>
           <Champ libelle="État" icone="etat"><select value={f.etat} onChange={maj("etat")} disabled={!peutEcrire}>{Object.entries(ETATS).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></Champ>

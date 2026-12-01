@@ -21,6 +21,7 @@ import Preventif from "./pages/Preventif.jsx";
 import Utilisateurs from "./pages/Utilisateurs.jsx";
 import WhatsApp from "./pages/WhatsApp.jsx";
 import Clients from "./pages/Clients.jsx";
+import Clientele from "./pages/Clientele.jsx";
 import Parametres from "./pages/Parametres.jsx";
 
 const Moi = createContext(null);
@@ -29,17 +30,46 @@ export const useMoi = () => useContext(Moi);
 // Menu selon le rôle ; libellés en « Majuscule À Chaque Mot » (règle 18) via titreMenu ; pictogramme à gauche de chaque entrée.
 const MENU = [
   ["/", "tableau de bord", "tableau", ["admin", "technicien"]],
-  ["/interventions", "interventions", "interventions", ["admin", "technicien", "demandeur"]],
   ["/equipements", "équipements", "equipements", ["admin", "technicien", "demandeur"]],
+  ["/clientele", "clientèle", "clientele", ["admin", "technicien"]],
   ["/catalogue", "catalogue", "photos", ["admin", "technicien", "demandeur"]],
   ["/stock", "pièces et stock", "stock", ["admin", "technicien"]],
-  ["/preventif", "maintenance préventive", "preventif", ["admin", "technicien"]],
   ["/utilisateurs", "utilisateurs", "utilisateurs", ["admin"]],
-  ["/whatsapp", "WhatsApp", "whatsapp", ["admin", "technicien"]],
   ["/parametres", "paramètres", "parametres", ["admin"]],
   ["/clients", "clients et clés HMAC", "clients", ["super_admin"]],
   ["/referentiel", "référentiel", "liste", ["super_admin"]],
 ];
+
+// Écrans d'accès rapide par BULLES FLOTTANTES (comme sur SAWALI) : retirés de la barre du haut pour l'alléger.
+const BULLES = [
+  ["/interventions", "Interventions", "interventions", "b-iv", ["admin", "technicien", "demandeur"]],
+  ["/preventif", "Maintenance préventive et planning", "preventif", "b-prev", ["admin", "technicien"]],
+  ["/whatsapp", "WhatsApp", "whatsapp", "b-wa", ["admin", "technicien"]],
+];
+
+// Bulles flottantes à droite de l'écran : un geste pour atteindre Interventions, Maintenance préventive (liste, calendrier, Gantt) et WhatsApp.
+// La bulle des interventions porte le nombre d'interventions ouvertes (relu toutes les 2 minutes).
+function BullesFlottantes({ moi }) {
+  const [ouvertes, setOuvertes] = useState(null);
+  const superAdmin = moi.role === "super_admin";
+  const visibles = BULLES.filter(([, , , , roles]) => superAdmin ? (session.client() && roles.includes("admin")) : roles.includes(moi.role));
+  useEffect(() => {
+    if (!visibles.length) return undefined;
+    const lire = () => api("/interventions").then((l) => setOuvertes(l.filter((o) => o.statut !== "terminee" && o.statut !== "annulee").length)).catch(() => {});
+    lire(); const t = setInterval(lire, 120000);
+    return () => clearInterval(t);
+  }, [visibles.length]);
+  if (!visibles.length) return null;
+  return (
+    <nav className="bulles" aria-label="Accès rapides">
+      {visibles.map(([a, l, ico, classe]) => (
+        <NavLink key={a} to={a} className={`bulle ${classe}`} aria-label={l} title={l}>
+          <Pico nom={ico} taille={22} /><span className="etiquette">{l}</span>
+          {a === "/interventions" && ouvertes > 0 && <span className="pastille-n" title="Interventions ouvertes">{ouvertes}</span>}
+        </NavLink>))}
+    </nav>
+  );
+}
 
 function initiales(nom = "") { return nom.split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0].toUpperCase()).join("") || "?"; }
 
@@ -113,6 +143,7 @@ function Cadre() {
             {entrees.map(([a, l, ico]) => lien(a, l, ico, "tiroir-lien"))}
           </aside></>}
         <main className="contenu"><Outlet /></main>
+        <BullesFlottantes moi={moi} />
         <footer className="pied-site">
           <div className="pied-grille">
             <div><span className="logo"><span className="marque"><Pico nom="equipements" taille={18} /></span><span>Ge<b>MAO</b></span></span>
@@ -146,6 +177,7 @@ export default function App() {
             <Route path="preventif" element={<Preventif />} />
             <Route path="utilisateurs" element={<Utilisateurs />} />
             <Route path="whatsapp" element={<WhatsApp />} />
+            <Route path="clientele" element={<Clientele />} />
             <Route path="clients" element={<Clients />} />
             <Route path="referentiel" element={<Referentiel />} />
             <Route path="parametres" element={<Parametres />} />

@@ -61,3 +61,6 @@ async def ensure_indexes() -> None:
     await db.fichiers.create_index("id", unique=True)
     await db.referentiel.create_index("cle", unique=True)
     await db.referentiel.create_index([("type", 1), ("domaine", 1), ("nom_norm", 1)])
+    await db.clientele.create_index("id", unique=True)
+    await db.clientele.create_index([("client_id", 1), ("nom", 1)], unique=True)      # clientèle propre à chaque entité
+    await db.equipements.create_index([("client_id", 1), ("clientele_id", 1)])

@@ -1,4 +1,5 @@
 """MAINTENANCE PRÉVENTIVE : plans périodiques par équipement ; la génération crée les OT échus."""
+import asyncio
 from datetime import date, timedelta
 from typing import Optional
 
@@ -17,6 +18,7 @@ class Plan(BaseModel):
     titre: str = Field(min_length=3)
     periodicite_jours: int = Field(ge=1, le=3650)
     prochaine_date: Optional[str] = None      # AAAA-MM-JJ ; aujourd'hui + périodicité si absent
+    duree_jours: int = Field(default=1, ge=1, le=60)      # durée de l'opération (barre du diagramme de Gantt)
 
 
 class ModifPlan(BaseModel):
@@ -24,6 +26,7 @@ class ModifPlan(BaseModel):
     periodicite_jours: Optional[int] = Field(default=None, ge=1, le=3650)
     prochaine_date: Optional[str] = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     actif: Optional[bool] = None            # false = inactivé, true = réactivé
+    duree_jours: Optional[int] = Field(default=None, ge=1, le=60)
 
 
 @router.get("")
@@ -31,6 +34,63 @@ async def lister(inactifs: bool = False, cid: str = Depends(client_actif)):
     """Plans actifs ; avec ?inactifs=true, les plans inactivés sont listés aussi (pour les réactiver)."""
     f = {"client_id": cid} if inactifs else {"client_id": cid, "actif": True}
     return [p async for p in db.plans.find(f, SANS_ID).sort("prochaine_date", 1)]
+
+
+MAX_OCCURRENCES = 400       # garde-fou : un plan quotidien sur deux ans ne produit pas plus d'événements que cela
+
+
+def _parse(d: str) -> date:
+    try:
+        return date.fromisoformat(d)
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Date invalide (format AAAA-MM-JJ).")
+
+
+@router.get("/planning")
+async def planning(du: str, au: str, clientele_id: Optional[str] = None, cid: str = Depends(client_actif)):
+    """Événements de maintenance entre deux dates, pour le CALENDRIER et le diagramme de GANTT :
+    - les échéances des plans préventifs actifs (prochaine date, puis tous les N jours) ;
+    - les interventions encore ouvertes qui ont une date prévue.
+    Lectures groupées (plans, équipements, clientèle, interventions) : aucune boucle N+1. `?clientele_id=` filtre sur un client final."""
+    debut, fin = _parse(du), _parse(au)
+    if fin < debut or (fin - debut).days > 400:
+        raise HTTPException(400, "Période invalide (400 jours au plus).")
+    plans, equipements, clientele, ots = await asyncio.gather(
+        db.plans.find({"client_id": cid, "actif": True}, SANS_ID).to_list(None),
+        db.equipements.find({"client_id": cid}, SANS_ID).to_list(None),
+        db.clientele.find({"client_id": cid}, SANS_ID).to_list(None),
+        db.interventions.find({"client_id": cid, "statut": {"$in": ["demande", "planifiee", "en_cours"]},
+                               "date_prevue": {"$gte": debut.isoformat(), "$lte": fin.isoformat()}}, SANS_ID).to_list(None))
+    eq = {e["id"]: e for e in equipements}
+    cl = {c["id"]: c for c in clientele}
+    aujourdhui = (await date_locale(cid)).isoformat()
+    evenements = []
+
+    def ajouter(type_, ident, titre, eqp, jour: date, duree: int, **plus):
+        client = cl.get(eqp.get("clientele_id")) if eqp else None
+        if clientele_id and (not client or client["id"] != clientele_id):
+            return
+        evenements.append({"type": type_, "id": ident, "titre": titre, "equipement_id": eqp.get("id") if eqp else None,
+                           "equipement_nom": eqp.get("nom") if eqp else None, "clientele_id": client["id"] if client else None,
+                           "clientele_nom": client["nom"] if client else None, "date": jour.isoformat(),
+                           "fin": (jour + timedelta(days=duree - 1)).isoformat(), "duree_jours": duree,
+                           "en_retard": jour.isoformat() < aujourdhui, **plus})
+
+    for p in plans:
+        e = eq.get(p["equipement_id"])
+        if not e or e.get("actif", True) is False:
+            continue
+        jour, n = _parse(p["prochaine_date"]), 0
+        while jour <= fin and n < MAX_OCCURRENCES:
+            if jour >= debut:
+                ajouter("plan", p["id"], p["titre"], e, jour, p.get("duree_jours", 1), periodicite_jours=p["periodicite_jours"])
+            jour, n = jour + timedelta(days=p["periodicite_jours"]), n + 1
+    for o in ots:
+        e = eq.get(o["equipement_id"])
+        ajouter("intervention", o["id"], f"{o['numero']} — {o['titre']}", e or {"id": o["equipement_id"], "nom": o.get("equipement_nom")},
+                _parse(o["date_prevue"]), 1, statut=o["statut"], numero=o["numero"], preventive=o.get("type") == "preventive")
+    evenements.sort(key=lambda x: (x["date"], x["titre"]))
+    return {"du": debut.isoformat(), "au": fin.isoformat(), "aujourdhui": aujourdhui, "evenements": evenements}
 
 
 @router.patch("/{pid}")
@@ -49,7 +109,7 @@ async def creer(p: Plan, cid: str = Depends(client_actif), _=Depends(exiger("adm
         raise HTTPException(404, "Équipement introuvable.")
     prochaine = p.prochaine_date or ((await date_locale(cid)) + timedelta(days=p.periodicite_jours)).isoformat()
     doc = {"id": nouvel_id(), "client_id": cid, "equipement_id": eq["id"], "equipement_nom": eq["nom"], "titre": p.titre,
-           "periodicite_jours": p.periodicite_jours, "prochaine_date": prochaine, "actif": True, "cree_le": maintenant()}
+           "periodicite_jours": p.periodicite_jours, "prochaine_date": prochaine, "duree_jours": p.duree_jours, "actif": True, "cree_le": maintenant()}
     await db.plans.insert_one(dict(doc))
     return doc
 

@@ -15,14 +15,19 @@ export default function Interventions() {
   const moi = useMoi(); const toast = useToast();
   const devise = moi.devise;
   const [equipements, setEquipements] = useState([]);
+  const [clientele, setClientele] = useState([]);
+  const [filtreClient, setFiltreClient] = useState("");      // "" = tous les clients
   const [techniciens, setTechniciens] = useState([]);
   const [pieces, setPieces] = useState([]);
   const [cloture, setCloture] = useState(null);   // intervention en cours de clôture
   const [edition, setEdition] = useState(null);   // intervention en cours de modification
   const technique = moi.role !== "demandeur";
+  // Client d'une intervention = client de son équipement
+  const clientDe = (o) => clientele.find((c) => c.id === equipements.find((e) => e.id === o.equipement_id)?.clientele_id);
 
   useEffect(() => {
     api("/equipements").then(setEquipements).catch(() => {});
+    api("/clientele").then(setClientele).catch(() => {});
     if (technique) {
       api("/utilisateurs").then((u) => setTechniciens(u.filter((x) => x.role !== "demandeur" && x.actif !== false))).catch(() => {});
       api("/pieces").then(setPieces).catch(() => {});
@@ -56,8 +61,10 @@ export default function Interventions() {
       <Entete titre="Interventions" charger={charger} unite="intervention(s)">
         <Bouton nom="ajouter" variante="accent" onClick={() => ouvrir(null)}>Nouvelle intervention</Bouton></Entete>
       {erreur && <p className="erreur">{erreur}</p>}
-      <Tableau lignes={lignes} vide="Aucune intervention." colonnes={[
-        { titre: "N°", valeur: (o) => o.numero, rendu: (o) => <b className="ref">{o.numero}</b> }, { titre: "Équipement", valeur: (o) => o.equipement_code },
+      <div className="barre-filtre"><select value={filtreClient} onChange={(e) => setFiltreClient(e.target.value)} aria-label="Filtrer par client">
+        <option value="">Tous les clients</option>{clientele.map((c) => <option key={c.id} value={c.id}>{c.nom}</option>)}</select></div>
+      <Tableau lignes={filtreClient ? lignes.filter((o) => clientDe(o)?.id === filtreClient) : lignes} vide="Aucune intervention." colonnes={[
+        { titre: "Client", valeur: (o) => clientDe(o)?.nom || "" }, { titre: "N°", valeur: (o) => o.numero, rendu: (o) => <b className="ref">{o.numero}</b> }, { titre: "Équipement", valeur: (o) => o.equipement_code },
         { titre: "Titre", valeur: (o) => o.titre }, { titre: "Priorité", valeur: (o) => o.priorite, rendu: (o) => <span className={`badge p-${o.priorite}`}>{o.priorite === "urgente" && <Pico nom="urgent" taille={13} />}{o.priorite}</span> },
         { titre: "Statut", valeur: (o) => STATUTS[o.statut], rendu: (o) => <span className={`badge s-${o.statut}`}>{STATUTS[o.statut]}</span> }, { titre: "Créée le", valeur: (o) => o.cree_le, rendu: (o) => o.cree_le.slice(0, 10) },
         { titre: `Coût (${devise})`, valeur: (o) => o.cout_total, nombre: true, rendu: (o) => o.cout_total != null ? <span className="ok-texte">{o.cout_total.toLocaleString("fr-FR")}</span> : "—" },

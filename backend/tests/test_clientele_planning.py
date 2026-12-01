@@ -1,0 +1,71 @@
+"""Lot 21 : clientèle de l'entité (fiches, isolation, rattachement des équipements) et planning préventif (calendrier / Gantt)."""
+from datetime import date, timedelta
+
+import pytest
+from conftest import connecter, entete
+
+
+@pytest.fixture()
+def duo(app_client, monde):
+    """Deux entités NEUVES propres à ce fichier (le monde de la session est partagé : on n'y écrit pas pour ne pas fausser les autres tests)."""
+    root, sortie = monde["root"], {}
+    for nom in ("Zeta", "Eta"):
+        r = app_client.post("/api/clients", headers=entete(root), json={"nom": f"{nom} {id(app_client)}{date.today().toordinal()}{nom}", "admin_nom": f"Admin {nom}",
+                            "admin_email": f"admin@{nom.lower()}-planning.bf", "admin_mot_de_passe": "motdepasse-ok", "admin_telephone": "70000011"})
+        assert r.status_code in (201, 409), r.text
+        sortie[nom] = entete(connecter(app_client, f"admin@{nom.lower()}-planning.bf", "motdepasse-ok"))
+    return sortie
+
+
+def _fiche(c, H, nom="Clinique Wend Panga", **plus):
+    r = c.post("/api/clientele", headers=H, json={"nom": nom, "type": "sante", "adresse": "Rue 12.34, Ouagadougou", "latitude": 12.37, "longitude": -1.52,
+                                                  "contact_nom": "BADINI Awa", "telephone": "70 11 22 33", "whatsapp": "70 11 22 33", **plus})
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def test_clientele_creation_isolation_et_suppression(app_client, duo):
+    a, b = duo["Zeta"], duo["Eta"]
+    f = _fiche(app_client, a)
+    assert f["telephone"].startswith("226") and f["whatsapp"] == f["telephone"]           # numéro au format international
+    assert app_client.post("/api/clientele", headers=a, json={"nom": "Clinique Wend Panga"}).status_code == 409   # nom unique par entité
+    assert [x["nom"] for x in app_client.get("/api/clientele", headers=b).json()] == []     # Beta ne voit pas la clientèle d'Alpha
+    assert app_client.patch(f"/api/clientele/{f['id']}", headers=b, json={"ville": "X"}).status_code == 404
+    m = app_client.patch(f"/api/clientele/{f['id']}", headers=a, json={"ville": "Ouagadougou", "actif": False})
+    assert m.status_code == 200 and m.json()["ville"] == "Ouagadougou" and m.json()["actif"] is False
+    assert app_client.delete(f"/api/clientele/{f['id']}", headers=a).status_code == 403      # suppression : super-administrateur seulement
+
+
+def test_equipement_rattache_a_un_client(app_client, duo):
+    a, b = duo["Zeta"], duo["Eta"]
+    f = _fiche(app_client, a, "Laboratoire Central")
+    e = app_client.post("/api/equipements", headers=a, json={"code": "CL-1", "nom": "Centrifugeuse", "clientele_id": f["id"]})
+    assert e.status_code == 201 and e.json()["clientele_id"] == f["id"]
+    assert [x["code"] for x in app_client.get(f"/api/equipements?clientele_id={f['id']}", headers=a).json()] == ["CL-1"]
+    assert next(c for c in app_client.get("/api/clientele", headers=a).json() if c["id"] == f["id"])["nb_equipements"] == 1
+    # Un client d'une AUTRE entité est refusé
+    assert app_client.post("/api/equipements", headers=b, json={"code": "CL-9", "nom": "X", "clientele_id": f["id"]}).status_code == 404
+    # Détacher : chaîne vide
+    assert app_client.patch(f"/api/equipements/{e.json()['id']}", headers=a, json={"clientele_id": ""}).json()["clientele_id"] is None
+
+
+def test_planning_calendrier_et_gantt(app_client, duo):
+    a = duo["Zeta"]
+    f1, f2 = _fiche(app_client, a, "Hôpital Nord"), _fiche(app_client, a, "Hôpital Sud")
+    e1 = app_client.post("/api/equipements", headers=a, json={"code": "PL-1", "nom": "Groupe électrogène", "clientele_id": f1["id"]}).json()
+    e2 = app_client.post("/api/equipements", headers=a, json={"code": "PL-2", "nom": "Autoclave", "clientele_id": f2["id"]}).json()
+    j = date.today()
+    app_client.post("/api/preventif", headers=a, json={"equipement_id": e1["id"], "titre": "Vidange", "periodicite_jours": 10, "prochaine_date": j.isoformat(), "duree_jours": 2})
+    app_client.post("/api/preventif", headers=a, json={"equipement_id": e2["id"], "titre": "Contrôle", "periodicite_jours": 15, "prochaine_date": (j + timedelta(days=3)).isoformat()})
+    du, au = j.isoformat(), (j + timedelta(days=30)).isoformat()
+    r = app_client.get(f"/api/preventif/planning?du={du}&au={au}", headers=a).json()
+    plans = [x for x in r["evenements"] if x["type"] == "plan"]
+    assert len([x for x in plans if x["titre"] == "Vidange"]) == 4 and len([x for x in plans if x["titre"] == "Contrôle"]) == 2
+    v = next(x for x in plans if x["titre"] == "Vidange")
+    assert v["duree_jours"] == 2 and v["fin"] == (j + timedelta(days=1)).isoformat() and v["clientele_nom"] == "Hôpital Nord"
+    # Filtre par client final
+    r2 = app_client.get(f"/api/preventif/planning?du={du}&au={au}&clientele_id={f2['id']}", headers=a).json()
+    assert {x["titre"] for x in r2["evenements"]} == {"Contrôle"}
+    # Période invalide ou trop longue
+    assert app_client.get("/api/preventif/planning?du=2026-01-01&au=2028-01-01", headers=a).status_code == 400
+    assert app_client.get("/api/preventif/planning?du=bonjour&au=2026-01-01", headers=a).status_code == 400
