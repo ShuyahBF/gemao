@@ -16,7 +16,7 @@ export default function WhatsApp({ integre = false }) {
   const [destinataire, setDestinataire] = useState("");   // identifiant d'un utilisateur du client, ou « autre » pour saisir un numéro
   const [texte, setTexte] = useState("");
   const [utilisateurs, setUtilisateurs] = useState([]);
-  useEffect(() => { api("/utilisateurs").then((l) => setUtilisateurs(l.filter((u) => u.telephone))).catch(() => {}); }, []);
+  useEffect(() => { api("/utilisateurs").then((l) => setUtilisateurs(l.filter((u) => u.telephone && u.actif !== false))).catch(() => {}); }, []);
   const envoyer = async (e) => {
     e.preventDefault();
     const numero = destinataire === "autre" ? tel : utilisateurs.find((u) => u.id === destinataire)?.telephone;

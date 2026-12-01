@@ -112,7 +112,11 @@ async def traiter(client: dict, de: str, texte: str) -> str:
     eq = await db.equipements.find_one({"client_id": client["id"], "code": {"$regex": f"^{re.escape(m.group(1))}$", "$options": "i"}}, SANS_ID)
     if not eq:
         return f"GeMAO : équipement « {m.group(1)} » introuvable."
-    descr = m.group(2).strip() or "Panne signalée par WhatsApp"
+    if eq.get("actif", True) is False:
+        return f"GeMAO : l'équipement « {eq['code']} » est inactif. Contactez votre administrateur."
+    descr = m.group(2).strip()
+    if len(descr) < 3:                       # le titre d'une demande compte 3 caractères au moins
+        descr = "Panne signalée par WhatsApp"
     ot = await creer_ot(client["id"], auteur["id"], Demande(equipement_id=eq["id"], titre=descr[:160], description=descr,
                                                              priorite="haute", arret_production=True), source="whatsapp")
     return f"GeMAO : demande {ot['numero']} enregistrée pour {eq['nom']}. Un technicien va être affecté."

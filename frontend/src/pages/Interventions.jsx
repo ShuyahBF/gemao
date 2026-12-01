@@ -25,7 +25,7 @@ export default function Interventions() {
   useEffect(() => {
     api("/equipements").then(setEquipements).catch(() => {});
     if (technique) {
-      api("/utilisateurs").then((u) => setTechniciens(u.filter((x) => x.role !== "demandeur"))).catch(() => {});
+      api("/utilisateurs").then((u) => setTechniciens(u.filter((x) => x.role !== "demandeur" && x.actif !== false))).catch(() => {});
       api("/pieces").then(setPieces).catch(() => {});
     }
   }, [technique]);

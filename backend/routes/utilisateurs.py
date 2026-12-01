@@ -21,6 +21,21 @@ class NouvelUtilisateur(BaseModel):
     mot_de_passe: str = Field(min_length=8)
 
 
+class ModifUtilisateur(BaseModel):
+    """Modification d'un utilisateur : tout champ absent reste inchangé. `actif` = inactiver / réactiver."""
+    nom: Optional[str] = Field(default=None, min_length=1, max_length=120)
+    email: Optional[str] = None
+    telephone: Optional[str] = None          # chaîne vide = retirer le numéro
+    role: Optional[str] = Field(default=None, pattern="^(admin|technicien|demandeur)$")
+    actif: Optional[bool] = None
+
+
+async def _dernier_admin(cid: str, uid: str) -> bool:
+    """Vrai si `uid` est le seul administrateur ACTIF du client (on ne le retire / rétrograde jamais : le client serait sans administrateur)."""
+    autres = await db.users.count_documents({"client_id": cid, "role": "admin", "actif": {"$ne": False}, "id": {"$ne": uid}})
+    return autres == 0
+
+
 @router.get("")
 async def lister(cid: str = Depends(client_actif), _=Depends(exiger("admin", "technicien"))):
     # Les techniciens ont besoin de la liste pour les affectations
@@ -38,11 +53,57 @@ async def creer(n: NouvelUtilisateur, cid: str = Depends(client_actif), _=Depend
     return public(u)
 
 
+@router.patch("/{uid}")
+async def modifier(uid: str, m: ModifUtilisateur, cid: str = Depends(client_actif), moi: dict = Depends(exiger("admin"))):
+    """Modifie nom, e-mail, téléphone, rôle, actif. On ne change ni son propre rôle ni son propre statut ; le dernier administrateur reste."""
+    cible = await db.users.find_one({"id": uid, "client_id": cid}, SANS_ID)
+    if not cible:
+        raise HTTPException(404, "Utilisateur introuvable.")
+    champs = {k: v for k, v in m.model_dump().items() if v is not None}
+    if uid == moi["id"] and (("role" in champs and champs["role"] != cible["role"]) or champs.get("actif") is False):
+        raise HTTPException(400, "Vous ne pouvez pas changer votre propre rôle ni désactiver votre propre compte.")
+    retire_admin = cible["role"] == "admin" and cible.get("actif", True) and (champs.get("role", "admin") != "admin" or champs.get("actif") is False)
+    if retire_admin and await _dernier_admin(cid, uid):
+        raise HTTPException(409, "C'est le dernier administrateur actif de ce client : il ne peut être ni rétrogradé ni désactivé.")
+    if "email" in champs:
+        champs["email"] = champs["email"].strip().lower()
+        if "@" not in champs["email"] or await db.users.find_one({"email": champs["email"], "id": {"$ne": uid}}):
+            raise HTTPException(409, "E-mail invalide ou déjà utilisé.")
+    if "nom" in champs:
+        champs["nom"] = champs["nom"].strip()
+    if "telephone" in champs:
+        champs["telephone"] = catalogue_pays.normaliser_tel(champs["telephone"], await pays_du_client(cid)) or None
+    if not champs:
+        return public(cible)
+    ops = {"$set": champs}
+    if any(k in champs for k in ("role", "actif", "email")) and (champs.get("role", cible["role"]) != cible["role"] or champs.get("actif") is False or champs.get("email", cible["email"]) != cible["email"]):
+        ops["$inc"] = {"pv": 1}          # droits ou identité changés : ses sessions ouvertes sont fermées
+    r = await db.users.find_one_and_update({"id": uid, "client_id": cid}, ops, projection=SANS_ID, return_document=True)
+    return public(r)
+
+
+@router.delete("/{uid}/definitif", status_code=204)
+async def supprimer(uid: str, cid: str = Depends(client_actif), moi: dict = Depends(exiger())):
+    """Suppression RÉSERVÉE au super-administrateur, seulement si la personne n'a AUCUNE donnée ; sinon on l'inactive."""
+    cible = await db.users.find_one({"id": uid, "client_id": cid}, SANS_ID)
+    if not cible:
+        raise HTTPException(404, "Utilisateur introuvable.")
+    if cible["role"] == "admin" and await _dernier_admin(cid, uid):
+        raise HTTPException(409, "C'est le dernier administrateur de ce client.")
+    if await db.interventions.find_one({"client_id": cid, "$or": [{"demandeur_id": uid}, {"technicien_id": uid}]}, {"_id": 1}) or \
+       await db.journal_securite.find_one({"client_id": cid, "$or": [{"par": uid}, {"pour": uid}]}, {"_id": 1}):
+        raise HTTPException(409, "Cette personne a déjà des données (interventions ou journal) : elle ne peut qu'être inactivée.")
+    await db.users.delete_one({"id": uid, "client_id": cid})
+
+
 @router.delete("/{uid}", status_code=204)
 async def desactiver(uid: str, cid: str = Depends(client_actif), moi: dict = Depends(exiger("admin"))):
     if uid == moi["id"]:
         raise HTTPException(400, "Vous ne pouvez pas désactiver votre propre compte.")
-    r = await db.users.update_one({"id": uid, "client_id": cid}, {"$set": {"actif": False}})
+    cible = await db.users.find_one({"id": uid, "client_id": cid}, SANS_ID)
+    if cible and cible["role"] == "admin" and cible.get("actif", True) and await _dernier_admin(cid, uid):
+        raise HTTPException(409, "C'est le dernier administrateur actif de ce client.")
+    r = await db.users.update_one({"id": uid, "client_id": cid}, {"$set": {"actif": False}, "$inc": {"pv": 1}})
     if not r.matched_count:
         raise HTTPException(404, "Utilisateur introuvable.")
 
