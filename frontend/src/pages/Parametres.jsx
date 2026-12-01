@@ -7,6 +7,7 @@ import Version from "../components/Version.jsx";
 import { BoutonIcone, Bouton, Pico } from "../components/Pico.jsx";
 import { useMoi } from "../App.jsx";
 import WhatsApp from "./WhatsApp.jsx";
+import DonneesDemo from "../components/DonneesDemo.jsx";
 
 // Page Paramètres : rubriques dépliables ; chaque carte « Nouveautés » ouvre la rubrique où se règle la nouveauté (règle 5).
 export default function Parametres() {
@@ -61,6 +62,7 @@ export default function Parametres() {
         <Tableau lignes={pays.map((p) => ({ ...p, id: p.code }))} vide="Aucun pays." colonnes={[
           { titre: "Pays", valeur: (p) => p.nom }, { titre: "Code", valeur: (p) => p.code }, { titre: "Indicatif", valeur: (p) => Number(p.indicatif), nombre: true, rendu: (p) => `+${p.indicatif}` },
           { titre: "Devise", valeur: (p) => p.devise }, { titre: "Symbole", valeur: (p) => p.symbole }, { titre: "Fuseau horaire", valeur: (p) => p.fuseau }]} /></>)}
+      {superAdmin && rubrique("Données De Démonstration", "liste", <DonneesDemo />)}
       {rubrique("Performances", "bouclier", <>
         <p className="aide">Appels les plus lents (objectif : moins de 1 s côté serveur).</p>
         <Tableau lignes={perf.map((p) => ({ ...p, id: p.route }))} vide="Aucun appel mesuré." colonnes={[

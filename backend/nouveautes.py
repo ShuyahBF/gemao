@@ -1,8 +1,11 @@
 """Cartes « Nouveautés » de la page Paramètres (règle 5 : une entrée par lot déployé, MÊME numéro que lot.py).
 `rubrique` = titre EXACT d'une rubrique de la page Paramètres (RUBRIQUES) : la carte ouvre le réglage, jamais l'écran d'usage."""
-RUBRIQUES = ("Version Et Nouveautés", "WhatsApp Et Clés HMAC", "Connexion Sécurisée", "Pays Et Devises", "Performances")
+RUBRIQUES = ("Version Et Nouveautés", "WhatsApp Et Clés HMAC", "Connexion Sécurisée", "Pays Et Devises", "Données De Démonstration", "Performances")
 
 NOUVEAUTES = [
+    {"lot": "26", "titre": "Données de démonstration supprimables",
+     "description": "Paramètres → Données de démonstration (super-administrateur) : deux entités fictives complètes (clientèle, équipements, pièces, plans préventifs, interventions avec diagnostics et résolutions, messages de pannes WhatsApp), générées et supprimées en un clic.",
+     "date": "2026-12-01", "rubrique": "Données De Démonstration"},
     {"lot": "25", "titre": "Pièces en lot, WhatsApp au client à l'échéance, bulle jaune",
      "description": "Pièces et stock → Importer (CSV) ; à la génération d'une échéance préventive, le client de l'équipement est prévenu par WhatsApp (case réglable par plan) ; la bulle Interventions passe sur fond jaune, bien visible.",
      "date": "2026-12-01", "rubrique": "WhatsApp Et Clés HMAC"},
