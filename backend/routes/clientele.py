@@ -4,7 +4,7 @@ Ne pas confondre avec `routes/clients.py` (les sociétés clientes de GeMAO elle
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 import pays as catalogue_pays
 from db import SANS_ID, db
@@ -103,3 +103,43 @@ async def supprimer(fid: str, cid: str = Depends(client_actif), _=Depends(exiger
     if await db.equipements.find_one({"client_id": cid, "clientele_id": fid}, {"_id": 1}):
         raise HTTPException(409, "Des équipements sont rattachés à ce client : il ne peut qu'être inactivé.")
     await db.clientele.delete_one({"id": fid, "client_id": cid})
+
+
+MAX_IMPORT = 500          # lignes par import (garde-fou)
+
+
+class Import(BaseModel):
+    lignes: list = Field(max_length=MAX_IMPORT)
+    mettre_a_jour: bool = False       # true : un client de même nom est mis à jour ; false : il est ignoré
+
+
+@router.post("/import")
+async def importer(i: Import, cid: str = Depends(client_actif), _=Depends(exiger("admin", "technicien"))):
+    """IMPORT EN LOT de la clientèle (lignes lues et vérifiées par l'écran). Chaque ligne est validée SÉPARÉMENT : une ligne fausse
+    n'empêche pas les autres. Un client de même nom (casse ignorée) est ignoré, ou mis à jour si `mettre_a_jour`.
+    Réponse : compteurs et, pour chaque ligne refusée ou ignorée, son numéro (1 = première ligne de données) et la raison."""
+    connus = {c["nom"].lower(): c["id"] async for c in db.clientele.find({"client_id": cid}, {"id": 1, "nom": 1})}
+    crees = maj = 0
+    rejets = []
+    for n, brut in enumerate(i.lignes, start=1):
+        try:
+            f = Fiche(**(brut if isinstance(brut, dict) else {}))
+        except ValidationError as e:
+            rejets.append({"ligne": n, "nom": (brut or {}).get("nom") if isinstance(brut, dict) else None,
+                           "raison": "; ".join(f"{'.'.join(map(str, x['loc']))} : {x['msg']}" for x in e.errors())})
+            continue
+        champs = await _normaliser(cid, f.model_dump())
+        existant = connus.get(champs["nom"].lower())
+        if existant and not i.mettre_a_jour:
+            rejets.append({"ligne": n, "nom": champs["nom"], "raison": "Existe déjà (ignoré)."})
+        elif existant:
+            # Mise à jour : seuls les champs RENSEIGNÉS dans le fichier remplacent ceux de la fiche (une cellule vide n'efface rien)
+            garde = {k: v for k, v in champs.items() if v not in (None, "") and k != "actif"}
+            await db.clientele.update_one({"id": existant, "client_id": cid}, {"$set": garde})
+            maj += 1
+        else:
+            doc = {"id": nouvel_id(), "client_id": cid, **champs, "cree_le": maintenant()}
+            await db.clientele.insert_one(dict(doc))
+            connus[champs["nom"].lower()] = doc["id"]       # deux lignes du même nom dans le fichier : la seconde est un doublon
+            crees += 1
+    return {"crees": crees, "mis_a_jour": maj, "rejetes": len(rejets), "details": rejets[:100]}

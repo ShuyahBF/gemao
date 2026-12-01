@@ -3,6 +3,9 @@
 RUBRIQUES = ("Version Et Nouveautés", "WhatsApp Et Clés HMAC", "Connexion Sécurisée", "Pays Et Devises", "Performances")
 
 NOUVEAUTES = [
+    {"lot": "22", "titre": "Import en lot de la clientèle",
+     "description": "Clientèle → Importer : choisissez un fichier CSV (export d'Excel, modèle fourni), vérifiez l'aperçu ligne par ligne, puis importez ; les clients existants sont ignorés ou mis à jour au choix.",
+     "date": "2026-12-01", "rubrique": "Version Et Nouveautés"},
     {"lot": "21", "titre": "Clientèle, calendrier et Gantt, bulles flottantes",
      "description": "Chaque entité a sa clientèle (adresse, géolocalisation, contact, téléphone, WhatsApp) ; équipements, plans et interventions se filtrent par client ; les échéances préventives se voient en calendrier mensuel et en diagramme de Gantt ; Interventions, Maintenance préventive et WhatsApp passent en bulles flottantes.",
      "date": "2026-12-01", "rubrique": "Version Et Nouveautés"},
