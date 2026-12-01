@@ -12,6 +12,7 @@ import NouveauMotDePasse from "./pages/NouveauMotDePasse.jsx";
 import MonCompte from "./pages/MonCompte.jsx";
 import TableauDeBord from "./pages/TableauDeBord.jsx";
 import Equipements from "./pages/Equipements.jsx";
+import Catalogue from "./pages/Catalogue.jsx";
 import Interventions from "./pages/Interventions.jsx";
 import Stock from "./pages/Stock.jsx";
 import Preventif from "./pages/Preventif.jsx";
@@ -28,6 +29,7 @@ const MENU = [
   ["/", "tableau de bord", "tableau", ["admin", "technicien"]],
   ["/interventions", "interventions", "interventions", ["admin", "technicien", "demandeur"]],
   ["/equipements", "équipements", "equipements", ["admin", "technicien", "demandeur"]],
+  ["/catalogue", "catalogue", "photos", ["admin", "technicien", "demandeur"]],
   ["/stock", "pièces et stock", "stock", ["admin", "technicien"]],
   ["/preventif", "maintenance préventive", "preventif", ["admin", "technicien"]],
   ["/utilisateurs", "utilisateurs", "utilisateurs", ["admin"]],
@@ -135,6 +137,7 @@ export default function App() {
             <Route index element={<TableauDeBord />} />
             <Route path="interventions" element={<Interventions />} />
             <Route path="equipements" element={<Equipements />} />
+            <Route path="catalogue" element={<Catalogue />} />
             <Route path="stock" element={<Stock />} />
             <Route path="preventif" element={<Preventif />} />
             <Route path="utilisateurs" element={<Utilisateurs />} />

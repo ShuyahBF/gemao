@@ -1,14 +1,27 @@
 """ÉQUIPEMENTS (parc de machines / installations) d'un client, avec historique des interventions."""
-from typing import Optional
+import calendar
+from datetime import date
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from db import SANS_ID, db
-from outils import client_actif, exiger, maintenant, nouvel_id, utilisateur_courant
+from outils import client_actif, date_locale, exiger, maintenant, nouvel_id, utilisateur_courant
 
 router = APIRouter(prefix="/equipements", tags=["equipements"], dependencies=[Depends(utilisateur_courant)])
 ETATS = "^(en_service|en_panne|hors_service)$"
+
+
+DATE = r"^(\d{4}-\d{2}-\d{2})?$"          # AAAA-MM-JJ, ou vide pour effacer
+
+
+class PieceLiee(BaseModel):
+    """Pièce de rechange rattachée à l'équipement, avec son cycle de remplacement (en mois)."""
+    piece_id: str
+    quantite: float = Field(default=1, gt=0)
+    cycle_mois: Optional[int] = Field(default=None, ge=1, le=600)
+    note: Optional[str] = Field(default=None, max_length=200)
 
 
 class Equipement(BaseModel):
@@ -19,6 +32,14 @@ class Equipement(BaseModel):
     criticite: str = Field(default="normale", pattern="^(basse|normale|haute)$")
     etat: str = Field(default="en_service", pattern=ETATS)
     actif: bool = True                      # « inactif » = rangé, plus proposé pour de nouvelles interventions
+    numero_serie: Optional[str] = Field(default=None, max_length=80)
+    modele: Optional[str] = Field(default=None, max_length=120)
+    fabricant: Optional[str] = Field(default=None, max_length=120)
+    date_mise_en_service: Optional[str] = Field(default=None, pattern=DATE)
+    duree_vie_ans: Optional[int] = Field(default=None, ge=1, le=100)      # cycle de vie prévu de l'équipement
+    garantie_fin: Optional[str] = Field(default=None, pattern=DATE)
+    notes: Optional[str] = Field(default=None, max_length=2000)
+    pieces_liees: Optional[List[PieceLiee]] = None
 
 
 class ModifEquipement(BaseModel):
@@ -29,11 +50,30 @@ class ModifEquipement(BaseModel):
     criticite: Optional[str] = Field(default=None, pattern="^(basse|normale|haute)$")
     etat: Optional[str] = Field(default=None, pattern=ETATS)
     actif: Optional[bool] = None
+    numero_serie: Optional[str] = Field(default=None, max_length=80)
+    modele: Optional[str] = Field(default=None, max_length=120)
+    fabricant: Optional[str] = Field(default=None, max_length=120)
+    date_mise_en_service: Optional[str] = Field(default=None, pattern=DATE)
+    duree_vie_ans: Optional[int] = Field(default=None, ge=1, le=100)      # cycle de vie prévu de l'équipement
+    garantie_fin: Optional[str] = Field(default=None, pattern=DATE)
+    notes: Optional[str] = Field(default=None, max_length=2000)
+    pieces_liees: Optional[List[PieceLiee]] = None
 
 
 @router.get("")
 async def lister(cid: str = Depends(client_actif)):
     return [e async for e in db.equipements.find({"client_id": cid}, SANS_ID).sort("code", 1)]
+
+
+async def _verifier_pieces(cid: str, liees) -> list:
+    """Les pièces liées doivent exister chez CE client, sans doublon ; renvoie la liste prête à enregistrer."""
+    ids = [l.piece_id for l in liees]
+    if len(set(ids)) != len(ids):
+        raise HTTPException(400, "Une même pièce ne peut être liée qu'une fois.")
+    connues = {p["id"] async for p in db.pieces.find({"client_id": cid, "id": {"$in": ids}}, {"id": 1})}
+    if set(ids) - connues:
+        raise HTTPException(404, "Pièce de rechange introuvable.")
+    return [l.model_dump() for l in liees]
 
 
 @router.post("", status_code=201)
@@ -42,6 +82,7 @@ async def creer(e: Equipement, cid: str = Depends(client_actif), _=Depends(exige
         raise HTTPException(409, "Ce code équipement existe déjà.")
     doc = {"id": nouvel_id(), "client_id": cid, **e.model_dump(), "cree_le": maintenant()}
     doc["code"] = e.code.strip()
+    doc["pieces_liees"] = await _verifier_pieces(cid, e.pieces_liees or [])
     await db.equipements.insert_one(dict(doc))
     return doc
 
@@ -49,6 +90,8 @@ async def creer(e: Equipement, cid: str = Depends(client_actif), _=Depends(exige
 @router.patch("/{eid}")
 async def modifier(eid: str, m: ModifEquipement, cid: str = Depends(client_actif), _=Depends(exiger("admin", "technicien"))):
     champs = {k: v for k, v in m.model_dump().items() if v is not None}
+    if m.pieces_liees is not None:
+        champs["pieces_liees"] = await _verifier_pieces(cid, m.pieces_liees)
     if "code" in champs:
         # Le code reste UNIQUE pour le client : on refuse celui d'un AUTRE équipement.
         champs["code"] = champs["code"].strip()
@@ -70,6 +113,7 @@ async def supprimer(eid: str, cid: str = Depends(client_actif), _=Depends(exiger
        await db.plans.find_one({"client_id": cid, "equipement_id": eid}, {"_id": 1}):
         raise HTTPException(409, "Cet équipement a déjà des données (interventions ou plans) : il ne peut qu'être inactivé.")
     await db.equipements.delete_one({"id": eid, "client_id": cid})
+    await db.fichiers.delete_many({"client_id": cid, "equipement_id": eid})      # ses photos et documents partent avec lui
 
 
 @router.get("/{eid}/historique")
@@ -77,3 +121,41 @@ async def historique(eid: str, cid: str = Depends(client_actif)):
     if not await db.equipements.find_one({"id": eid, "client_id": cid}, {"_id": 1}):
         raise HTTPException(404, "Équipement introuvable.")
     return [i async for i in db.interventions.find({"client_id": cid, "equipement_id": eid}, SANS_ID).sort("cree_le", -1)]
+
+
+def _ajouter_mois(d: date, n: int) -> date:
+    """Date + n mois (le jour est ramené à la fin du mois si besoin : 31 janvier + 1 mois = 28 février)."""
+    m = d.month - 1 + n
+    a, mois = d.year + m // 12, m % 12 + 1
+    return date(a, mois, min(d.day, calendar.monthrange(a, mois)[1]))
+
+
+@router.get("/{eid}/pieces-liees")
+async def pieces_liees(eid: str, cid: str = Depends(client_actif)):
+    """Pièces de rechange de l'équipement avec leur cycle de vie : dernier remplacement (dernière intervention TERMINÉE qui
+    a consommé la pièce sur cet équipement, sinon la mise en service), prochain remplacement et statut (en_retard / a_prevoir / ok)."""
+    eq = await db.equipements.find_one({"id": eid, "client_id": cid}, SANS_ID)
+    if not eq:
+        raise HTTPException(404, "Équipement introuvable.")
+    liees = eq.get("pieces_liees") or []
+    pieces = {p["id"]: p async for p in db.pieces.find({"client_id": cid, "id": {"$in": [l["piece_id"] for l in liees]}}, SANS_ID)}
+    dernier: dict = {}
+    async for o in db.interventions.find({"client_id": cid, "equipement_id": eid, "statut": "terminee", "pieces.piece_id": {"$in": list(pieces)}},
+                                         {"fin": 1, "pieces": 1, "_id": 0}).sort("fin", 1):
+        for pu in o.get("pieces", []):
+            dernier[pu["piece_id"]] = (o.get("fin") or "")[:10]
+    jour = await date_locale(cid)
+    sortie = []
+    for l in liees:
+        p = pieces.get(l["piece_id"])
+        if not p:
+            continue
+        depart = dernier.get(l["piece_id"]) or eq.get("date_mise_en_service") or None
+        prochain, statut = None, None
+        if l.get("cycle_mois") and depart:
+            prochain = _ajouter_mois(date.fromisoformat(depart), l["cycle_mois"])
+            statut = "en_retard" if prochain < jour else "a_prevoir" if (prochain - jour).days <= 30 else "ok"
+        sortie.append({**l, "code": p["code"], "nom": p["nom"], "stock": p["stock"], "seuil": p["seuil"], "unite": p.get("unite", "pièce"),
+                       "stock_bas": p["stock"] <= p["seuil"], "dernier_remplacement": dernier.get(l["piece_id"]),
+                       "prochain_remplacement": prochain.isoformat() if prochain else None, "statut": statut})
+    return sortie

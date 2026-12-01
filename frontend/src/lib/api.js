@@ -22,3 +22,18 @@ export async function api(chemin, { methode = "GET", corps } = {}) {
   }
   return donnees;
 }
+
+// Télécharge un fichier protégé (photo, PDF) avec le jeton de session et rend une adresse locale (blob:) utilisable dans <img> ou window.open.
+// Une adresse <img src="…/api/fichiers/…"> ne pourrait pas envoyer l'en-tête Authorization : le fichier n'est jamais public.
+const cacheBlob = new Map();
+export async function urlFichier(id) {
+  if (cacheBlob.has(id)) return cacheBlob.get(id);
+  const entetes = {};
+  if (session.jeton()) entetes.Authorization = `Bearer ${session.jeton()}`;
+  if (session.client()) entetes["X-Client-Id"] = session.client();
+  const r = await fetch(`${base}/fichiers/${id}`, { headers: entetes });
+  if (!r.ok) throw new Error("Fichier illisible.");
+  const url = URL.createObjectURL(await r.blob());
+  cacheBlob.set(id, url);
+  return url;
+}

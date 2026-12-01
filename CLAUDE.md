@@ -73,3 +73,9 @@ GeMAO = GMAO multi-clients (FastAPI + MongoDB + React) ; chaque client a son ém
   (`<dépôt>-GRAPH_REPORT.md` et `<dépôt>-graph.json.gz`).
 - Un graphe peut être en retard sur le code : en cas de doute, vérifier dans le code et le dire ; après un gros changement, proposer `graphify update`.
 - Jamais de secret dans un graphe ou un rapport ; un graphe de dépôt privé n'est jamais publié dans un dépôt public.
+
+## Fenêtres de création et de modification (règle 16, rappelée par le propriétaire le 01/12/2026 : « tristes, monochromes, champs sans mise en valeur »)
+- TOUTE création ou modification se fait dans une fenêtre construite avec `components/Formulaire.jsx` (`Fenetre`, `Section`, `Champ`, `PiedEnregistrer`, `Onglets`) : bandeau d'en-tête sombre avec pastille de pictogramme colorée, sections à liseré et pastille de couleur,
+  libellés en majuscules fines AU-DESSUS des champs, pictogramme coloré dans chaque champ, astérisque orange sur les champs obligatoires, aide sous le champ, focus coloré, pied avec « Modifié, non enregistré » (règle 15). Jamais de formulaire en ligne ni de fenêtre à champs nus.
+- Une seule fenêtre sert à créer ET à modifier (bouton « Nouveau … » dans l'en-tête de page, crayon dans la ligne). Largeur 36 rem (règle 11).
+- Équipement : fiche à onglets (Identité, Pièces, Historique, Photos, Documents) ; photos et documents en base (`routes/fichiers.py`, signature contrôlée, 3 Mo / 8 Mo, 40 par équipement), servis seulement à un utilisateur connecté du même client ; catalogue du client dans « Catalogue ».

@@ -331,3 +331,40 @@ def test_utilisateurs_modifier_inactiver_proteger_dernier_admin(app_client, mond
         faux_sawali.clear()
         assert c.post("/api/webhooks/sawali", content=corps, headers=signer_webhook(z["cle"], z["client"]["emetteur"], corps)).status_code == 200
         assert attendu in json.loads(attendre(faux_sawali)[-1]["corps"])["message"]
+
+
+def test_fiche_equipement_pieces_liees_et_fichiers(app_client, monde):
+    """Lot 19 : fiche technique, pièces de rechange liées avec cycle de vie, photos et documents isolés par client."""
+    import base64
+    c = app_client; h = entete(monde["Alpha"]["jeton"]); hb = entete(monde["Beta"]["jeton"])
+    p = c.post("/api/pieces", json={"code": "L19-P", "nom": "Filtre", "stock": 4, "seuil": 1}, headers=h).json()
+    eq = c.post("/api/equipements", headers=h, json={"code": "L19-E", "nom": "Compresseur", "numero_serie": "SN-123", "modele": "X200", "fabricant": "Atlas",
+                "date_mise_en_service": "2020-01-15", "duree_vie_ans": 10, "pieces_liees": [{"piece_id": p["id"], "quantite": 2, "cycle_mois": 6}]}).json()
+    assert eq["fabricant"] == "Atlas" and eq["pieces_liees"][0]["cycle_mois"] == 6
+    assert c.patch(f"/api/equipements/{eq['id']}", headers=h, json={"pieces_liees": [{"piece_id": "inconnue"}]}).status_code == 404
+    lies = c.get(f"/api/equipements/{eq['id']}/pieces-liees", headers=h).json()
+    assert lies[0]["statut"] == "en_retard" and lies[0]["prochain_remplacement"] == "2020-07-15" and lies[0]["nom"] == "Filtre"
+    # Un remplacement réel (intervention terminée consommant la pièce) repart de sa date
+    ot = c.post("/api/interventions", headers=h, json={"equipement_id": eq["id"], "titre": "Changer le filtre"}).json()
+    c.post(f"/api/interventions/{ot['id']}/demarrer", headers=h)
+    assert c.post(f"/api/interventions/{ot['id']}/cloturer", headers=h, json={"rapport": "Filtre changé", "pieces": [{"piece_id": p["id"], "quantite": 1}]}).status_code == 200
+    l2 = c.get(f"/api/equipements/{eq['id']}/pieces-liees", headers=h).json()[0]
+    assert l2["dernier_remplacement"] and l2["stock"] == 3
+    assert len(c.get(f"/api/equipements/{eq['id']}/historique", headers=h).json()) == 1
+    # Fichiers : signature contrôlée, isolation entre clients, catalogue
+    png = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"0" * 50).decode()
+    r = c.post(f"/api/equipements/{eq['id']}/fichiers", headers=h, json={"nom": "face.png", "type_mime": "image/png", "categorie": "photo", "contenu": png})
+    assert r.status_code == 201 and "contenu" not in r.json()
+    fid = r.json()["id"]
+    assert c.post(f"/api/equipements/{eq['id']}/fichiers", headers=h, json={"nom": "faux.png", "type_mime": "image/png", "categorie": "photo",
+                  "contenu": base64.b64encode(b"pas une image").decode()}).status_code == 400
+    assert c.post(f"/api/equipements/{eq['id']}/fichiers", headers=h, json={"nom": "x.pdf", "type_mime": "application/pdf", "categorie": "photo", "contenu": png}).status_code == 400
+    pdf = base64.b64encode(b"%PDF-1.4 test").decode()
+    assert c.post(f"/api/equipements/{eq['id']}/fichiers", headers=h, json={"nom": "Notice é.pdf", "type_mime": "application/pdf", "categorie": "brochure", "contenu": pdf}).status_code == 201
+    g = c.get(f"/api/fichiers/{fid}", headers=h)
+    assert g.status_code == 200 and g.headers["content-type"] == "image/png" and g.content.startswith(b"\x89PNG") and g.headers["x-content-type-options"] == "nosniff"
+    assert c.get(f"/api/fichiers/{fid}", headers=hb).status_code == 404                       # autre client : introuvable
+    cat = c.get("/api/fichiers?categorie=photo", headers=h).json()
+    assert [x["equipement_code"] for x in cat] == ["L19-E"]
+    assert c.delete(f"/api/fichiers/{fid}", headers=hb).status_code == 404
+    assert c.delete(f"/api/fichiers/{fid}", headers=h).status_code == 204
