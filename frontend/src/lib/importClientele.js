@@ -4,7 +4,7 @@ const TYPES = { entreprise: "Entreprise", sante: "Établissement de santé", lab
 export const ENTETES_MODELE = ["nom", "type", "adresse", "ville", "latitude", "longitude", "contact", "fonction", "telephone", "whatsapp", "email", "notes"];
 
 // Sans accents, sans majuscules, sans espaces ni ponctuation : « Téléphone » = « telephone », « E-mail » = « email ».
-const norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+export const norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 // Titres de colonnes acceptés → champ de la fiche
 const ALIAS = {
@@ -34,7 +34,7 @@ export function decouperCsv(texte, sep) {
   return lignes.filter((l) => l.some((x) => x.trim() !== ""));
 }
 
-const nombre = (v) => { const x = String(v ?? "").trim().replace(",", "."); return x === "" ? null : Number(x); };
+export const nombre = (v) => { const x = String(v ?? "").trim().replace(",", "."); return x === "" ? null : Number(x); };
 
 // Analyse complète : { lignes: [{ n, donnees, erreur }], ignorees: [titres de colonnes non reconnus], valides }
 export function analyserClientele(texte) {

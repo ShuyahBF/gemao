@@ -98,3 +98,7 @@ GeMAO = GMAO multi-clients (FastAPI + MongoDB + React) ; chaque client a son ém
 
 ## Import en lot de la clientèle (lot 22, propriétaire 01/12/2026)
 - Clientèle → « Importer » (`Import` dans `pages/Clientele.jsx`) : fichier CSV d'Excel lu dans le navigateur (`lib/importClientele.js`, testé : séparateur ; , ou tabulation, titres sans accents, virgule décimale, type par clé ou libellé), aperçu ligne par ligne, puis `POST /clientele/import` (500 lignes au plus, chaque ligne validée séparément, doublon de nom ignoré ou mis à jour au choix, une cellule vide n'efface rien). Modèle CSV téléchargeable. Test : `tests/importClientele.test.mjs`, `test_import_en_lot`.
+
+## Import en lot des équipements (lot 23, propriétaire 01/12/2026)
+- Équipements → « Importer » : `lib/importEquipements.js` (testé : titres avec ou sans accents, domaine / criticité / état par clé, libellé ou premier mot, dates JJ/MM/AAAA, durée de vie entière) + `POST /equipements/import` (500 lignes, validation ligne par ligne, clé = code, client rattaché par son NOM : inconnu = ligne rejetée, une cellule vide n'efface rien).
+- Fenêtre d'import GÉNÉRIQUE `components/ImportCsv.jsx` (fichier → aperçu → import), utilisée par la clientèle et les équipements : tout nouvel import (pièces…) l'utilise avec son analyseur. Tests : `tests/importEquipements.test.mjs`, `test_import_equipements_en_lot`.

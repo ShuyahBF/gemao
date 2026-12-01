@@ -7,6 +7,7 @@ import { Bouton, BoutonIcone, Pico } from "../components/Pico.jsx";
 import Tableau from "../components/Tableau.jsx";
 import { Fenetre, PiedEnregistrer, Section, Champ } from "../components/Formulaire.jsx";
 import { analyserClientele, MODELE_CSV } from "../lib/importClientele.js";
+import ImportCsv from "../components/ImportCsv.jsx";
 import { useMoi } from "../App.jsx";
 
 // Liste finie (règle 10) : types de clients finaux d'une entité.
@@ -15,65 +16,6 @@ const VIERGE = { nom: "", type: "entreprise", adresse: "", ville: "", latitude: 
 
 // Adresse OpenStreetMap d'un point (ouverte dans un nouvel onglet) : pas de clé d'API, pas de compte.
 export const lienCarte = (c) => (c.latitude !== "" && c.latitude != null && c.longitude !== "" && c.longitude != null ? `https://www.openstreetmap.org/?mlat=${c.latitude}&mlon=${c.longitude}#map=16/${c.latitude}/${c.longitude}` : null);
-
-// Fenêtre d'IMPORT EN LOT en trois temps : 1) choisir le fichier CSV, 2) vérifier l'aperçu ligne par ligne, 3) importer.
-// Le fichier est lu dans le navigateur ; seules les lignes valides sont envoyées. Résultat détaillé affiché (règle 17).
-function Import({ onFermer, onFait }) {
-  const toast = useToast();
-  const [analyse, setAnalyse] = useState(null);       // résultat de analyserClientele
-  const [nomFichier, setNomFichier] = useState("");
-  const [majExistants, setMajExistants] = useState(false);
-  const [resultat, setResultat] = useState(null);
-  const [enCours, setEnCours] = useState(false);
-  const choisir = async (e) => {
-    const fichier = e.target.files?.[0]; if (!fichier) return;
-    setResultat(null); setNomFichier(fichier.name);
-    const a = analyserClientele(await fichier.text());
-    setAnalyse(a);
-    if (a.erreurGlobale) toast(a.erreurGlobale, "erreur"); else toast(`${a.lignes.length} ligne(s) lue(s) : ${a.valides} valide(s).`, "ok");
-  };
-  const modele = () => {   // fichier modèle (CSV ; avec BOM pour qu'Excel lise bien les accents)
-    const url = URL.createObjectURL(new Blob(["\uFEFF" + MODELE_CSV], { type: "text/csv;charset=utf-8" }));
-    const a = document.createElement("a"); a.href = url; a.download = "modele-clientele.csv"; a.click(); URL.revokeObjectURL(url);
-  };
-  const importer = async () => {
-    const lignes = analyse.lignes.filter((l) => !l.erreur).map((l) => l.donnees);
-    setEnCours(true); toast(`Import de ${lignes.length} client(s) en cours…`);
-    try {
-      const r = await api("/clientele/import", { methode: "POST", corps: { lignes, mettre_a_jour: majExistants } });
-      setResultat(r); onFait();
-      toast(`Import terminé : ${r.crees} créé(s), ${r.mis_a_jour} mis à jour, ${r.rejetes} rejeté(s).`, r.rejetes ? "erreur" : "ok");
-    } catch (err) { toast(err.message, "erreur"); }
-    setEnCours(false);
-  };
-  const aImporter = analyse?.valides || 0;
-  return (
-    <Fenetre titre="Importer des clients" sousTitre="Depuis un fichier CSV (export d'Excel)" icone="televerser" couleur="#2563eb" large onFermer={onFermer}
-      pied={<><span className="etat-modif">{analyse ? `${aImporter} ligne(s) prête(s) sur ${analyse.lignes.length}` : "Aucun fichier choisi"}</span>
-        <div className="actions"><Bouton nom="fermer" onClick={onFermer}>Fermer</Bouton>
-          <Bouton nom="televerser" variante="accent" disabled={!aImporter || enCours || !!resultat} onClick={importer}>Importer {aImporter || ""} client(s)</Bouton></div></>}>
-      <Section titre="1. Choisir le fichier" icone="document" couleur="#2563eb" colonnes={1}>
-        <p className="aide">Enregistrez votre tableau Excel au format « CSV ». Première ligne = titres : <b>nom</b> (obligatoire), type, adresse, ville, latitude, longitude, contact, fonction, telephone, whatsapp, email, notes. Un modèle prêt à remplir est proposé ci-dessous.</p>
-        <div className="actions"><label className="btn accent"><Pico nom="televerser" taille={16} /> {nomFichier || "Choisir un fichier CSV"}<input type="file" accept=".csv,.txt,text/csv" hidden onChange={choisir} /></label>
-          <Bouton nom="telecharger" onClick={modele}>Télécharger le modèle</Bouton></div>
-      </Section>
-      {analyse?.erreurGlobale && <p className="erreur">{analyse.erreurGlobale}</p>}
-      {analyse && !analyse.erreurGlobale && <>
-        <Section titre="2. Vérifier l'aperçu" icone="voir" couleur="#12805c" colonnes={1}>
-          {!!analyse.ignorees.length && <p className="aide">Colonnes non reconnues (ignorées) : {analyse.ignorees.join(", ")}.</p>}
-          <label className="case"><input type="checkbox" checked={majExistants} onChange={(e) => setMajExistants(e.target.checked)} /> <span><b>Mettre à jour les clients qui existent déjà</b> (même nom) — sinon ils sont ignorés ; une cellule vide n'efface rien.</span></label>
-          <div className="defile-apercu"><table className="tableau"><thead><tr><th>#</th><th>Nom</th><th>Type</th><th>Ville</th><th>Téléphone</th><th>État</th></tr></thead>
-            <tbody>{analyse.lignes.slice(0, 200).map((l) => (
-              <tr key={l.n}><td className="nombre">{l.n}</td><td>{l.donnees.nom}</td><td>{TYPES[l.donnees.type] || l.donnees.type || "—"}</td><td>{l.donnees.ville || "—"}</td><td>{l.donnees.telephone || "—"}</td>
-                <td>{l.erreur ? <span className="badge e-hors_service"><Pico nom="attention" taille={13} /> {l.erreur}</span> : <span className="badge actif-ok"><Pico nom="ok" taille={13} /> Prête</span>}</td></tr>))}</tbody></table></div>
-          {analyse.lignes.length > 200 && <p className="aide">Aperçu limité aux 200 premières lignes ; toutes les lignes valides seront importées (500 au plus par fichier).</p>}
-        </Section></>}
-      {resultat && <Section titre="3. Résultat" icone="ok" couleur="var(--ok)" colonnes={1}>
-        <p><b>{resultat.crees}</b> créé(s) · <b>{resultat.mis_a_jour}</b> mis à jour · <b>{resultat.rejetes}</b> rejeté(s)</p>
-        {resultat.details.map((d) => <p key={d.ligne} className="aide">Ligne {d.ligne}{d.nom ? ` (${d.nom})` : ""} : {d.raison}</p>)}</Section>}
-    </Fenetre>
-  );
-}
 
 // CLIENTÈLE de l'entité : ses clients finaux (nom, adresse, géolocalisation, contact, téléphone, WhatsApp…), chacun avec ses équipements.
 export default function Clientele() {
@@ -109,7 +51,10 @@ export default function Clientele() {
       <Entete titre="Clientèle" charger={charger} unite="client(s)">
         {peutEcrire && <Bouton nom="televerser" onClick={() => setImporter(true)}>Importer</Bouton>}
         {peutEcrire && <Bouton nom="ajouter" variante="accent" onClick={() => ouvrir(null)}>Nouveau client</Bouton>}</Entete>
-      {importer && <Import onFermer={() => setImporter(false)} onFait={charger} />}
+      {importer && <ImportCsv titre="Importer des clients" url="/clientele/import" analyser={analyserClientele} modele={MODELE_CSV} fichierModele="modele-clientele.csv" unite="client(s)"
+        aide={<>Première ligne = titres : <b>nom</b> (obligatoire), type, adresse, ville, latitude, longitude, contact, fonction, telephone, whatsapp, email, notes.</>}
+        colonnes={[["Nom", (d) => d.nom], ["Type", (d) => TYPES[d.type] || d.type], ["Ville", (d) => d.ville], ["Téléphone", (d) => d.telephone]]}
+        existants="clients" onFermer={() => setImporter(false)} onFait={charger} />}
       {erreur && <p className="erreur">{erreur}</p>}
       <Tableau lignes={lignes} vide="Aucun client : ajoutez les établissements dont vous entretenez les équipements." onClic={peutEcrire ? ouvrir : undefined} colonnes={[
         { titre: "Client", valeur: (c) => c.nom, rendu: (c) => <b className="ref">{c.nom}</b> }, { titre: "Type", valeur: (c) => TYPES[c.type] },

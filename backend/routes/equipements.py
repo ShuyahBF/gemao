@@ -4,7 +4,7 @@ from datetime import date
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from db import SANS_ID, db
 from routes.referentiel import enrichir
@@ -103,6 +103,56 @@ async def creer(e: Equipement, cid: str = Depends(client_actif), _=Depends(exige
     await db.equipements.insert_one(dict(doc))
     await enrichir(doc.get("domaine") or "", doc.get("fabricant") or "", doc.get("modele") or "", doc.get("categorie") or "")   # alimente le référentiel
     return doc
+
+
+MAX_IMPORT = 500          # lignes par import (garde-fou)
+
+
+class Import(BaseModel):
+    lignes: list = Field(max_length=MAX_IMPORT)
+    mettre_a_jour: bool = False       # true : un équipement de même code est mis à jour ; false : il est ignoré
+
+
+@router.post("/import")
+async def importer(i: Import, cid: str = Depends(client_actif), _=Depends(exiger("admin", "technicien"))):
+    """IMPORT EN LOT des équipements. Chaque ligne est validée SÉPARÉMENT ; la clé est le CODE (déjà utilisé : ignoré, ou mis à jour si `mettre_a_jour`).
+    Le champ `client` porte le NOM d'un client de la clientèle de l'entité (casse ignorée) ; un nom inconnu rejette la ligne.
+    Mise à jour : seuls les champs renseignés remplacent ceux de la fiche (une cellule vide n'efface rien)."""
+    clients = {c["nom"].lower(): c["id"] async for c in db.clientele.find({"client_id": cid}, {"id": 1, "nom": 1})}
+    connus = {e["code"].lower(): e["id"] async for e in db.equipements.find({"client_id": cid}, {"id": 1, "code": 1})}
+    crees = maj = 0
+    rejets = []
+    for n, brut in enumerate(i.lignes, start=1):
+        ligne = dict(brut) if isinstance(brut, dict) else {}
+        nom_client = str(ligne.pop("client", "") or "").strip()
+        try:
+            if nom_client and nom_client.lower() not in clients:
+                raise ValueError(f"Client introuvable : « {nom_client} » (créez-le d'abord dans Clientèle).")
+            ligne["clientele_id"] = clients[nom_client.lower()] if nom_client else None
+            ligne.pop("pieces_liees", None)
+            e = Equipement(**ligne)
+        except ValidationError as err:
+            rejets.append({"ligne": n, "code": ligne.get("code"), "raison": "; ".join(f"{'.'.join(map(str, x['loc']))} : {x['msg']}" for x in err.errors())})
+            continue
+        except ValueError as err:
+            rejets.append({"ligne": n, "code": ligne.get("code"), "raison": str(err)})
+            continue
+        champs = e.model_dump(exclude={"pieces_liees"})
+        champs["code"] = champs["code"].strip()
+        existant = connus.get(champs["code"].lower())
+        if existant and not i.mettre_a_jour:
+            rejets.append({"ligne": n, "code": champs["code"], "raison": "Code déjà utilisé (ignoré)."})
+        elif existant:
+            garde = {k: v for k, v in champs.items() if v not in (None, "") and k not in ("actif", "criticite", "etat") or (k in ("criticite", "etat") and k in ligne)}
+            await db.equipements.update_one({"id": existant, "client_id": cid}, {"$set": garde})
+            maj += 1
+        else:
+            doc = {"id": nouvel_id(), "client_id": cid, **champs, "pieces_liees": [], "cree_le": maintenant()}
+            await db.equipements.insert_one(dict(doc))
+            connus[champs["code"].lower()] = doc["id"]     # deux lignes du même code dans le fichier : la seconde est un doublon
+            await enrichir(doc.get("domaine") or "", doc.get("fabricant") or "", doc.get("modele") or "", doc.get("categorie") or "")
+            crees += 1
+    return {"crees": crees, "mis_a_jour": maj, "rejetes": len(rejets), "details": rejets[:100]}
 
 
 @router.patch("/{eid}")

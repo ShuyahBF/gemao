@@ -87,3 +87,21 @@ def test_import_en_lot(app_client, duo):
     fiche = next(c for c in app_client.get("/api/clientele", headers=a).json() if c["nom"] == "Import Un")
     assert fiche["ville"] == "Bobo" and fiche["adresse"] == "Rue 5"
     assert app_client.post("/api/clientele/import", headers=a, json={"lignes": [{"nom": f"C{n}"} for n in range(501)]}).status_code == 422
+
+
+def test_import_equipements_en_lot(app_client, duo):
+    a = duo["Zeta"]
+    _fiche(app_client, a, "Clinique Import")
+    lignes = [{"code": "IMP-1", "nom": "Autoclave", "client": "clinique import", "domaine": "medical", "fabricant": "Tuttnauer"},
+              {"code": "IMP-2", "nom": "Compresseur"},
+              {"code": "IMP-3", "nom": "Sans client valable", "client": "Inconnu SA"},      # client introuvable : refusée
+              {"code": "IMP-4", "nom": "X", "criticite": "extreme"},                       # criticité hors liste : refusée
+              {"code": "imp-1", "nom": "Doublon"}]                                          # même code (casse ignorée) : ignorée
+    r = app_client.post("/api/equipements/import", headers=a, json={"lignes": lignes}).json()
+    assert (r["crees"], r["rejetes"]) == (2, 3) and {d["ligne"] for d in r["details"]} == {3, 4, 5}
+    liste = {e["code"]: e for e in app_client.get("/api/equipements", headers=a).json()}
+    assert liste["IMP-1"]["clientele_id"] and liste["IMP-2"]["clientele_id"] is None
+    r2 = app_client.post("/api/equipements/import", headers=a, json={"lignes": [{"code": "IMP-1", "nom": "Autoclave", "modele": "3870", "fabricant": ""}], "mettre_a_jour": True}).json()
+    assert r2["mis_a_jour"] == 1
+    e1 = {e["code"]: e for e in app_client.get("/api/equipements", headers=a).json()}["IMP-1"]
+    assert e1["modele"] == "3870" and e1["fabricant"] == "Tuttnauer" and e1["clientele_id"]      # cellule vide : rien d'effacé

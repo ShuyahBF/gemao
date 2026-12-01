@@ -5,6 +5,8 @@ import Entete from "../components/Entete.jsx";
 import { Bouton, BoutonIcone } from "../components/Pico.jsx";
 import Tableau from "../components/Tableau.jsx";
 import FicheEquipement from "../components/FicheEquipement.jsx";
+import ImportCsv from "../components/ImportCsv.jsx";
+import { analyserEquipements, MODELE_CSV } from "../lib/importEquipements.js";
 import { useMoi } from "../App.jsx";
 
 const ETATS = { en_service: "En service", en_panne: "En panne", hors_service: "Hors service" };
@@ -16,6 +18,7 @@ export default function Equipements() {
   const moi = useMoi();
   const [fiche, setFiche] = useState(undefined);    // undefined = fermée ; null = nouvel équipement ; objet = équipement ouvert
   const peutEcrire = moi.role !== "demandeur";
+  const [importer, setImporter] = useState(false);    // fenêtre d'import en lot
   const [clientele, setClientele] = useState([]);
   const [filtreClient, setFiltreClient] = useState("");      // "" = tous les clients
   useEffect(() => { api("/clientele").then(setClientele).catch(() => {}); }, []);
@@ -24,8 +27,13 @@ export default function Equipements() {
   return (
     <>
       <Entete titre="Équipements" charger={charger} unite="équipement(s)">
+        {peutEcrire && <Bouton nom="televerser" onClick={() => setImporter(true)}>Importer</Bouton>}
         {peutEcrire && <Bouton nom="ajouter" variante="accent" onClick={() => setFiche(null)}>Nouvel équipement</Bouton>}
       </Entete>
+      {importer && <ImportCsv titre="Importer des équipements" url="/equipements/import" analyser={analyserEquipements} modele={MODELE_CSV} fichierModele="modele-equipements.csv" unite="équipement(s)"
+        aide={<>Première ligne = titres : <b>code</b> et <b>nom</b> (obligatoires), client (nom d'un client déjà créé dans Clientèle), domaine, categorie, fabricant, modele, numero_serie, localisation, criticite, etat, date_mise_en_service (JJ/MM/AAAA), duree_vie_ans, garantie_fin, notes.</>}
+        colonnes={[["Code", (d) => d.code], ["Nom", (d) => d.nom], ["Client", (d) => d.client], ["Fabricant", (d) => d.fabricant]]}
+        existants="équipements" onFermer={() => setImporter(false)} onFait={charger} />}
       {erreur && <p className="erreur">{erreur}</p>}
       <div className="barre-filtre"><select value={filtreClient} onChange={(e) => setFiltreClient(e.target.value)} aria-label="Filtrer par client">
         <option value="">Tous les clients</option>{clientele.map((c) => <option key={c.id} value={c.id}>{c.nom}</option>)}</select></div>
