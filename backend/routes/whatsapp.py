@@ -6,8 +6,10 @@
     (ou /webhooks/sawali)              authentifié UNIQUEMENT par la signature HMAC avec la clé du client (X-Timestamp, X-Signature ;
                                        X-Emetteur vaut « sawali »). Corps : type « reponse », « statut » ou « desinscription ».
 
-Message entrant : « PANNE <code équipement> <description> » envoyé par le numéro d'un utilisateur du client
-crée une demande d'intervention ; la réponse WhatsApp donne le numéro d'OT. Tout autre texte reçoit l'aide.
+Message entrant : « PANNE <code équipement> <description> » envoyé par le numéro d'un utilisateur du client OU d'un client de sa
+clientèle (pour ses propres équipements) crée une demande d'intervention ; la réponse WhatsApp donne le numéro d'OT. Tout autre texte reçoit l'aide.
+RÈGLE (01/12/2026) : tout numéro peut ÉCRIRE ; GeMAO n'ÉCRIT qu'à un numéro de la clientèle (ou à un utilisateur). Un message d'un numéro inconnu est
+gardé dans le journal, sans réponse ; l'administrateur peut l'enregistrer comme client (« Enregistrer comme client »), après quoi GeMAO peut lui répondre.
 """
 import hashlib
 import json
@@ -22,6 +24,7 @@ import hmac_sawali
 import whatsapp
 from db import SANS_ID, db
 from outils import chiffres, client_actif, exiger, maintenant, nouvel_id
+from routes.clientele import Fiche, _normaliser
 from routes.interventions import Demande, creer_ot
 
 router = APIRouter(tags=["whatsapp"])
@@ -35,7 +38,40 @@ class Essai(BaseModel):
 
 @router.get("/whatsapp/messages")
 async def messages(cid: str = Depends(client_actif), _=Depends(exiger("admin", "technicien"))):
-    return [m async for m in db.wa_messages.find({"client_id": cid}, SANS_ID).sort("le", -1).limit(200)]
+    """Journal des messages ; chaque message ENTRANT porte `client_nom` (correspondance dans la clientèle ou les utilisateurs) ou `connu: false`."""
+    lignes = [m async for m in db.wa_messages.find({"client_id": cid}, SANS_ID).sort("le", -1).limit(200)]
+    cache: dict = {}
+    for m in lignes:
+        if m["sens"] == "entrant":
+            if m["telephone"] not in cache:
+                cache[m["telephone"]] = await whatsapp.correspondance(cid, m["telephone"])
+            c = cache[m["telephone"]]
+            m["connu"], m["client_nom"] = bool(c), (c or {}).get("nom")
+    return lignes
+
+
+class EnregistrerClient(BaseModel):
+    nom: str = Field(min_length=2, max_length=120)
+    type: str = Field(default="entreprise", pattern="^(entreprise|sante|laboratoire|administration|particulier|autre)$")
+    contact_nom: Optional[str] = Field(default=None, max_length=120)
+
+
+@router.post("/whatsapp/messages/{mid}/enregistrer-client", status_code=201)
+async def enregistrer_client(mid: str, d: EnregistrerClient, cid: str = Depends(client_actif), _=Depends(exiger("admin", "technicien"))):
+    """Enregistre dans la clientèle l'expéditeur d'un message reçu sans correspondance (numéro = WhatsApp et téléphone de la fiche)."""
+    m = await db.wa_messages.find_one({"id": mid, "client_id": cid, "sens": "entrant"}, SANS_ID)
+    if not m:
+        raise HTTPException(404, "Message introuvable.")
+    if await whatsapp.correspondance(cid, m["telephone"]):
+        raise HTTPException(409, "Ce numéro est déjà connu (clientèle ou utilisateur).")
+    champs = await _normaliser(cid, Fiche(nom=d.nom, type=d.type, contact_nom=d.contact_nom, telephone=m["telephone"], whatsapp=m["telephone"],
+                                         notes="Enregistré depuis un message WhatsApp reçu.").model_dump())
+    if await db.clientele.find_one({"client_id": cid, "nom": champs["nom"]}, {"_id": 1}):
+        raise HTTPException(409, "Un client de ce nom existe déjà : choisissez un autre nom.")
+    fiche = {"id": nouvel_id(), "client_id": cid, **champs, "cree_le": maintenant()}
+    await db.clientele.insert_one(dict(fiche))
+    fiche.pop("_id", None)
+    return fiche
 
 
 @router.post("/whatsapp/test")
@@ -96,27 +132,29 @@ async def webhook(request: Request, code: Optional[str] = None):
     await db.wa_messages.insert_one({"id": nouvel_id(), "client_id": client["id"], "sens": "entrant", "telephone": de,
                                      "texte": texte, "reference": mid, "statut": "recu", "le": maintenant()})
     reponse = await traiter(client, de, texte)
-    whatsapp.en_arriere_plan(whatsapp.envoyer(client, de, reponse, mid))   # règle 7 : la réponse WhatsApp part en arrière-plan
+    if reponse:                                  # numéro inconnu : aucune réponse (règle du 01/12/2026)
+        whatsapp.en_arriere_plan(whatsapp.envoyer(client, de, reponse, mid))   # règle 7 : la réponse WhatsApp part en arrière-plan
     return {"ok": True}
 
 
-async def traiter(client: dict, de: str, texte: str) -> str:
-    """Interprète le message reçu et renvoie le texte de la réponse WhatsApp."""
-    users = [u async for u in db.users.find({"client_id": client["id"], "actif": True}, SANS_ID) if chiffres(u.get("telephone"))]
-    auteur = next((u for u in users if chiffres(u["telephone"]) == de), None)
-    if not auteur:
-        return "GeMAO : votre numéro n'est pas enregistré chez ce client."
+async def traiter(client: dict, de: str, texte: str) -> Optional[str]:
+    """Interprète le message reçu et renvoie le texte de la réponse WhatsApp (None = numéro inconnu : pas de réponse)."""
+    corr = await whatsapp.correspondance(client["id"], de)
+    if not corr:
+        return None
     m = re.match(r"^\s*panne\s+(\S+)\s*(.*)$", texte, re.IGNORECASE | re.DOTALL)
     if not m:
         return AIDE
     eq = await db.equipements.find_one({"client_id": client["id"], "code": {"$regex": f"^{re.escape(m.group(1))}$", "$options": "i"}}, SANS_ID)
-    if not eq:
+    # Un client de la clientèle ne signale que SES équipements
+    if not eq or (corr["type"] == "clientele" and eq.get("clientele_id") != corr["id"]):
         return f"GeMAO : équipement « {m.group(1)} » introuvable."
     if eq.get("actif", True) is False:
         return f"GeMAO : l'équipement « {eq['code']} » est inactif. Contactez votre administrateur."
     descr = m.group(2).strip()
     if len(descr) < 3:                       # le titre d'une demande compte 3 caractères au moins
         descr = "Panne signalée par WhatsApp"
-    ot = await creer_ot(client["id"], auteur["id"], Demande(equipement_id=eq["id"], titre=descr[:160], description=descr,
-                                                             priorite="haute", arret_production=True), source="whatsapp")
+    demandeur = corr["id"] if corr["type"] == "utilisateur" else f"clientele:{corr['id']}"
+    ot = await creer_ot(client["id"], demandeur, Demande(equipement_id=eq["id"], titre=descr[:160], description=descr,
+                                                          priorite="haute", arret_production=True), source="whatsapp")
     return f"GeMAO : demande {ot['numero']} enregistrée pour {eq['nom']}. Un technicien va être affecté."

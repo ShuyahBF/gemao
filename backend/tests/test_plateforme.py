@@ -128,11 +128,39 @@ def test_webhook_refuse_mauvaise_signature_et_autre_client(app_client, monde):
 
 def test_numero_inconnu_et_aide(app_client, monde, faux_sawali):
     z = monde["Alpha"]
-    for mid, de, texte, attendu in (("m1", "22699999999", "PANNE GEN-1 x", "pas enregistré"), ("m2", "22670000001", "bonjour", "PANNE <code")):
-        corps = reponse(mid, "+" + de, texte)
+    # Numéro INCONNU : il peut écrire, GeMAO ne lui répond pas. Utilisateur connu : l'aide.
+    corps = reponse("m1", "+22699999999", "PANNE GEN-1 x")
+    faux_sawali.clear()
+    assert app_client.post("/api/webhooks/sawali", content=corps, headers=signer_webhook(z["cle"], z["client"]["emetteur"], corps)).status_code == 200
+    assert not attendre(faux_sawali, 1, delai=0.3)
+    corps = reponse("m2", "+22670000001", "bonjour")
+    faux_sawali.clear()
+    assert app_client.post("/api/webhooks/sawali", content=corps, headers=signer_webhook(z["cle"], z["client"]["emetteur"], corps)).status_code == 200
+    assert "PANNE <code" in json.loads(attendre(faux_sawali)[-1]["corps"])["message"]
+
+
+def test_message_inconnu_enregistre_comme_client_puis_reponse(app_client, monde, faux_sawali):
+    """Un numéro sans correspondance écrit : message gardé ; l'administrateur l'enregistre comme client ; GeMAO peut alors lui répondre,
+    et ce client signale une panne sur SON équipement seulement."""
+    z = monde["Alpha"]
+    H = entete(z["jeton"])
+    corps = reponse("m-inconnu", "+22677777777", "PANNE CLI-1 ne marche plus")
+    app_client.post("/api/webhooks/sawali", content=corps, headers=signer_webhook(z["cle"], z["client"]["emetteur"], corps))
+    msg = next(m for m in app_client.get("/api/whatsapp/messages", headers=H).json() if m["reference"] == "m-inconnu")
+    assert msg["connu"] is False
+    f = app_client.post(f"/api/whatsapp/messages/{msg['id']}/enregistrer-client", headers=H, json={"nom": "Dispensaire Zongo", "type": "sante"})
+    assert f.status_code == 201 and f.json()["whatsapp"] == "22677777777"
+    assert app_client.post(f"/api/whatsapp/messages/{msg['id']}/enregistrer-client", headers=H, json={"nom": "Autre nom"}).status_code == 409   # déjà connu
+    assert next(m for m in app_client.get("/api/whatsapp/messages", headers=H).json() if m["reference"] == "m-inconnu")["client_nom"] == "Dispensaire Zongo"
+    # Deux équipements : un à lui, un à personne
+    mien = app_client.post("/api/equipements", headers=H, json={"code": "CLI-1", "nom": "Stérilisateur", "clientele_id": f.json()["id"]}).json()
+    app_client.post("/api/equipements", headers=H, json={"code": "CLI-2", "nom": "Autre machine"})
+    for mid, code, attendu in (("m-c1", "CLI-1", "enregistrée pour Stérilisateur"), ("m-c2", "CLI-2", "introuvable")):
+        corps = reponse(mid, "+22677777777", f"PANNE {code} arrêt total")
         faux_sawali.clear()
-        assert app_client.post("/api/webhooks/sawali", content=corps, headers=signer_webhook(z["cle"], z["client"]["emetteur"], corps)).status_code == 200
+        app_client.post("/api/webhooks/sawali", content=corps, headers=signer_webhook(z["cle"], z["client"]["emetteur"], corps))
         assert attendu in json.loads(attendre(faux_sawali)[-1]["corps"])["message"]
+    assert mien["id"]
 
 
 def test_preventif_genere_les_ot_echus(app_client, monde):

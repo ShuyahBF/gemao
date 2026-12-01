@@ -41,6 +41,10 @@ def test_client_ivoirien_numeros_devise_et_whatsapp(app_client, monde, faux_sawa
     assert u.json()["telephone"] == "2250102030405"
     # WhatsApp : « to » en international avec l'indicatif ivoirien
     faux_sawali.clear()
+    # Règle du 01/12/2026 : un numéro absent de la clientèle est refusé ; une fois enregistré comme client, il reçoit le message
+    assert app_client.post("/api/whatsapp/test", headers=H, json={"telephone": "05 06 07 08 09"}).json()["statut"] == "refuse_hors_clientele"
+    assert not faux_sawali
+    assert app_client.post("/api/clientele", headers=H, json={"nom": "Client Abidjan", "whatsapp": "05 06 07 08 09"}).status_code == 201
     assert app_client.post("/api/whatsapp/test", headers=H, json={"telephone": "05 06 07 08 09"}).json()["statut"] == "envoye"
     assert json.loads(attendre(faux_sawali)[-1]["corps"])["to"] == "+2250506070809"
     # Client d'un autre pays : étanche et indépendant (clé distincte)
