@@ -5,7 +5,7 @@ en-têtes X-Emetteur / X-Timestamp / X-Signature = HMAC-SHA256(clé, "<horodatag
 Un seul nouvel essai (MÊME id : pas de doublon chez SAWALI) sur erreur réseau ou 5xx, jamais sur 4xx.
 
 RÈGLE 7 : jamais d'appel à SAWALI DANS la requête d'une page. Les routes appellent `en_arriere_plan(...)` et répondent
-tout de suite ; le résultat est tracé dans `wa_messages` (« envoye » / « echec » / « sans_cle » / « sans_numero » / « non_configure »).
+tout de suite ; le résultat est tracé dans `wa_messages` (« envoye » / « echec » / « sans_cle » / « sans_numero » / « non_configure » / « refuse_hors_clientele »).
 """
 from __future__ import annotations
 
@@ -29,6 +29,28 @@ _transport: Optional[httpx.AsyncBaseTransport] = None   # les tests y mettent un
 _taches: Set[asyncio.Task] = set()                       # références gardées : Python n'efface pas une tâche en cours
 
 
+def _meme_numero(a: str, b: str) -> bool:
+    """Même numéro : chiffres identiques, ou mêmes 8 derniers chiffres (avec ou sans indicatif du pays)."""
+    return bool(a) and bool(b) and (a == b or (len(a) >= 8 and len(b) >= 8 and a[-8:] == b[-8:]))
+
+
+async def correspondance(client_id: str, tel: Optional[str]) -> Optional[dict]:
+    """RÈGLE du propriétaire (01/12/2026) : GeMAO n'écrit qu'à un numéro CONNU de l'entité. Cherche le numéro :
+      - dans la CLIENTÈLE ACTIVE de l'entité (téléphone ou WhatsApp) -> {"type": "clientele", "id", "nom"} ;
+      - parmi ses UTILISATEURS actifs (équipe interne : code de connexion, affectation d'une intervention) -> {"type": "utilisateur", "id", "nom"}.
+    Aucun résultat = numéro inconnu : il peut ÉCRIRE à GeMAO, mais GeMAO ne lui répond pas tant qu'il n'est pas enregistré comme client."""
+    cible = chiffres(tel)
+    if not cible:
+        return None
+    async for c in db.clientele.find({"client_id": client_id, "actif": {"$ne": False}}, {"_id": 0, "id": 1, "nom": 1, "whatsapp": 1, "telephone": 1}):
+        if _meme_numero(cible, chiffres(c.get("whatsapp"))) or _meme_numero(cible, chiffres(c.get("telephone"))):
+            return {"type": "clientele", "id": c["id"], "nom": c["nom"]}
+    async for u in db.users.find({"client_id": client_id, "actif": True}, {"_id": 0, "id": 1, "nom": 1, "telephone": 1}):
+        if _meme_numero(cible, chiffres(u.get("telephone"))):
+            return {"type": "utilisateur", "id": u["id"], "nom": u["nom"]}
+    return None
+
+
 async def envoyer(client: dict, telephone: str, texte: str, reference: str = "", code_otp: Optional[str] = None) -> str:
     """Envoie et trace. Retourne le statut. Ne lève JAMAIS d'exception.
     `code_otp` : code de CONNEXION. SAWALI l'envoie par son modèle WhatsApp « authentification » (arrive même hors de la fenêtre de 24 h).
@@ -37,7 +59,9 @@ async def envoyer(client: dict, telephone: str, texte: str, reference: str = "",
     tel = catalogue_pays.normaliser_tel(telephone, client.get("pays"))   # international, selon le pays du client
     statut = "sans_numero"
     id_externe = str(uuid.uuid4())          # identifiant transmis à SAWALI : il le rappelle dans ses « statut » (remis, lu, échec)
-    if tel:
+    if tel and not await correspondance(client["id"], tel):
+        statut = "refuse_hors_clientele"      # numéro absent de la clientèle et des utilisateurs : rien n'est envoyé
+    elif tel:
         corps = {"id": id_externe, "to": f"+{tel}", "message": texte, "source": s.liluvine_wa_source}
         if code_otp:
             corps["code_otp"] = code_otp

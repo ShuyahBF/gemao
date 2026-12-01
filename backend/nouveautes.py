@@ -3,6 +3,9 @@
 RUBRIQUES = ("Version Et Nouveautés", "WhatsApp Et Clés HMAC", "Connexion Sécurisée", "Pays Et Devises", "Performances")
 
 NOUVEAUTES = [
+    {"lot": "24", "titre": "WhatsApp : clientèle seulement, messages inconnus enregistrables",
+     "description": "GeMAO n'écrit qu'aux numéros de la clientèle (et de l'équipe) ; tout numéro peut écrire, un message d'un inconnu est gardé sans réponse et s'enregistre comme client en un clic ; un client signale une panne sur ses équipements.",
+     "date": "2026-12-01", "rubrique": "WhatsApp Et Clés HMAC"},
     {"lot": "23", "titre": "Import en lot des équipements",
      "description": "Équipements → Importer : fichier CSV (modèle fourni) avec le client rattaché par son nom, aperçu ligne par ligne, mise à jour des équipements existants (même code) au choix. Le composant d'import sert aussi à la clientèle.",
      "date": "2026-12-01", "rubrique": "Version Et Nouveautés"},

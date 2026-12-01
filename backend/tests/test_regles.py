@@ -81,7 +81,11 @@ async def test_nouvel_essai_sur_5xx_meme_id_pas_sur_4xx():
             return httpx.Response(code)
         return h
 
-    ancien = whatsapp._transport
+    ancien, ancienne_corr = whatsapp._transport, whatsapp.correspondance
+
+    async def connu(*_a, **_k):          # ce test porte sur les nouveaux essais, pas sur la règle « numéro de la clientèle »
+        return {"type": "clientele", "id": "x", "nom": "x"}
+    whatsapp.correspondance = connu
     try:
         whatsapp._transport = httpx.MockTransport(serveur(503))
         assert await whatsapp.envoyer(client, "22670000000", "a") == "echec"
@@ -90,7 +94,7 @@ async def test_nouvel_essai_sur_5xx_meme_id_pas_sur_4xx():
         whatsapp._transport = httpx.MockTransport(serveur(400))
         assert await whatsapp.envoyer(client, "22670000000", "a") == "echec" and len(appels) == 1
     finally:
-        whatsapp._transport = ancien
+        whatsapp._transport, whatsapp.correspondance = ancien, ancienne_corr
 
 
 @pytest.mark.asyncio
