@@ -3,6 +3,9 @@
 RUBRIQUES = ("Version Et Nouveautés", "WhatsApp Et Clés HMAC", "Connexion Sécurisée", "Pays Et Devises", "Performances")
 
 NOUVEAUTES = [
+    {"lot": "23", "titre": "Import en lot des équipements",
+     "description": "Équipements → Importer : fichier CSV (modèle fourni) avec le client rattaché par son nom, aperçu ligne par ligne, mise à jour des équipements existants (même code) au choix. Le composant d'import sert aussi à la clientèle.",
+     "date": "2026-12-01", "rubrique": "Version Et Nouveautés"},
     {"lot": "22", "titre": "Import en lot de la clientèle",
      "description": "Clientèle → Importer : choisissez un fichier CSV (export d'Excel, modèle fourni), vérifiez l'aperçu ligne par ligne, puis importez ; les clients existants sont ignorés ou mis à jour au choix.",
      "date": "2026-12-01", "rubrique": "Version Et Nouveautés"},
