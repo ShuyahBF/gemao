@@ -228,3 +228,8 @@ td .actions { flex-wrap: nowrap; }
 .saisie > .champ-secret .bi { position: absolute; right: 4px; top: 3px; }
 .saisie:has(.champ-secret) > svg { display: none; }
 .case.large { grid-column: 1 / -1; } .case input { padding: 0; width: 18px; height: 18px; flex: 0 0 18px; margin: 0; } .case span { line-height: 1.4; }
+
+/* ---------- Avis de nouvelle version ---------- */
+.avis-maj { position: sticky; top: 0; z-index: 45; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px clamp(16px, 3vw, 40px); background: linear-gradient(90deg, var(--encre), var(--encre2)); color: #fff; border-bottom: 3px solid var(--accent); font-size: .88rem; }
+.avis-maj svg { color: var(--accent); } .avis-maj span { flex: 1 1 280px; } .avis-maj .btn { height: 34px; }
+.avis-maj .btn:not(.accent) { background: transparent; color: #fff; border-color: rgba(255, 255, 255, .35); } .avis-maj .btn:not(.accent):hover { background: rgba(255, 255, 255, .12); }

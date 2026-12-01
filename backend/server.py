@@ -13,7 +13,7 @@ from outils import maintenant, nouvel_id
 import asyncio
 import mesure
 import presence_sawali
-from routes import auth, clients, fichiers, google, passkeys, equipements, interventions, pieces, preventif, systeme, tableau, utilisateurs, whatsapp
+from routes import auth, clients, fichiers, google, passkeys, equipements, interventions, pieces, preventif, referentiel, systeme, tableau, utilisateurs, whatsapp
 from securite import hacher_mot_de_passe
 
 settings = get_settings()
@@ -23,6 +23,7 @@ log = logging.getLogger("gemao")
 @asynccontextmanager
 async def demarrage(_app: FastAPI):
     await ensure_indexes()
+    await referentiel.amorcer()        # liste de départ du référentiel des équipements (idempotent)
     # Super-administrateur créé une seule fois à partir des variables d'environnement (jamais dans le code)
     if settings.admin_email and settings.admin_password and not await db.users.find_one({"email": settings.admin_email.lower()}):
         await db.users.insert_one({"id": nouvel_id(), "client_id": None, "nom": "Super administrateur",
@@ -41,7 +42,7 @@ app.add_middleware(CORSMiddleware, allow_origins=settings.frontend_origins, allo
                    allow_methods=["*"], allow_headers=["*"])
 
 api = APIRouter(prefix="/api")
-for module in (auth, clients, google, passkeys, utilisateurs, equipements, fichiers, pieces, interventions, preventif, tableau, whatsapp, systeme):
+for module in (auth, clients, google, passkeys, utilisateurs, equipements, fichiers, pieces, referentiel, interventions, preventif, tableau, whatsapp, systeme):
     api.include_router(module.router)
 
 

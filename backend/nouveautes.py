@@ -3,6 +3,9 @@
 RUBRIQUES = ("Version Et Nouveautés", "WhatsApp Et Clés HMAC", "Connexion Sécurisée", "Pays Et Devises", "Performances")
 
 NOUVEAUTES = [
+    {"lot": "20", "titre": "Référentiel des équipements et avis de nouvelle version",
+     "description": "Suggestions de fabricants, catégories et modèles par domaine (médical, laboratoire, énergie, froid, industrie…), import openFDA par le super-administrateur ; un bandeau prévient quand une nouvelle version est déployée.",
+     "date": "2026-12-01", "rubrique": "Version Et Nouveautés"},
     {"lot": "19", "titre": "Fiche équipement complète et fenêtres professionnelles",
      "description": "Équipement : fabricant, modèle, n° de série, cycle de vie, pièces de rechange liées, historique, photos et documents ; catalogue du client ; toutes les fenêtres de création et de modification redessinées.",
      "date": "2026-12-01", "rubrique": "Version Et Nouveautés"},

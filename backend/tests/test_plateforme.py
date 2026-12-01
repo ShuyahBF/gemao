@@ -368,3 +368,46 @@ def test_fiche_equipement_pieces_liees_et_fichiers(app_client, monde):
     assert [x["equipement_code"] for x in cat] == ["L19-E"]
     assert c.delete(f"/api/fichiers/{fid}", headers=hb).status_code == 404
     assert c.delete(f"/api/fichiers/{fid}", headers=h).status_code == 204
+
+
+def test_referentiel_equipements(app_client, monde, monkeypatch):
+    """Lot 20 : référentiel (suggestions pour tous, gestion et import openFDA pour le super-admin, enrichi par les fiches des clients)."""
+    import routes.referentiel as ref
+    c, root, h = app_client, monde["root"], entete(monde["Alpha"]["jeton"])
+    s = c.get("/api/referentiel/suggestions?type=fabricant&q=dr%C3%A4g", headers=h).json()          # insensible aux accents et aux majuscules
+    assert [x["nom"] for x in s] == ["Dräger"]
+    assert any(x["nom"] == "Autoclave" for x in c.get("/api/referentiel/suggestions?type=categorie&domaine=medical&q=auto", headers=h).json())
+    assert c.get("/api/referentiel", headers=h).status_code == 403                                   # gestion : super-admin seulement
+    assert c.post("/api/referentiel", headers=h, json={"type": "fabricant", "domaine": "froid", "nom": "X"}).status_code == 403
+    # Un équipement créé par un client enrichit le référentiel (fabricant, catégorie, modèle) sans doublon
+    c.post("/api/equipements", headers=h, json={"code": "REF-1", "nom": "Pompe", "domaine": "industrie", "fabricant": "Pompes Sahel", "modele": "PS-9", "categorie": "Pompe doseuse"})
+    c.post("/api/equipements", headers=h, json={"code": "REF-2", "nom": "Pompe 2", "domaine": "industrie", "fabricant": "pompes sahel", "modele": "PS-9", "categorie": "Pompe doseuse"})
+    mod = c.get("/api/referentiel/suggestions?type=modele&fabricant=Pompes%20Sahel", headers=h).json()
+    assert mod == [{"nom": "PS-9", "fabricant": "Pompes Sahel", "categorie": "Pompe doseuse", "domaine": "industrie"}]
+    # Gestion par le super-administrateur : ajout, doublon refusé, modification, désactivation (disparaît des suggestions), suppression
+    r = c.post("/api/referentiel", headers=entete(root), json={"type": "fabricant", "domaine": "laboratoire", "nom": "Labo Afrique"})
+    assert r.status_code == 201 and r.json()["source"] == "manuel"
+    assert c.post("/api/referentiel", headers=entete(root), json={"type": "fabricant", "domaine": "laboratoire", "nom": "labo afrique"}).status_code == 409
+    rid = r.json()["id"]
+    assert c.patch(f"/api/referentiel/{rid}", headers=entete(root), json={"actif": False}).json()["actif"] is False
+    assert c.get("/api/referentiel/suggestions?type=fabricant&q=labo%20afrique", headers=h).json() == []
+    assert c.get("/api/referentiel/stats", headers=entete(root)).json()["par_source"]["base"] > 100
+    assert c.delete(f"/api/referentiel/{rid}", headers=entete(root)).status_code == 204
+    # Import openFDA : recherche (réseau simulé) puis sélection ; rien n'est enregistré avant l'import
+    async def faux(q):
+        return {"meta": {"results": {"total": 2}}, "results": [
+            {"company_name": "Acme Steril", "version_or_model_number": "AS-200", "device_description": "Autoclave de table", "gmdn_terms": [{"name": "Bench-top steam sterilizer"}]},
+            {"company_name": "Acme Steril", "version_or_model_number": "AS-200"}, {"company_name": "", "version_or_model_number": "X"}]}
+    monkeypatch.setattr(ref, "interroger_openfda", faux)
+    cand = c.post("/api/referentiel/openfda/chercher", headers=entete(root), json={"q": "autoclave"}).json()
+    assert cand["total"] == 2 and len(cand["candidats"]) == 1 and cand["candidats"][0]["categorie"] == "Bench-top steam sterilizer"
+    assert c.get("/api/referentiel/suggestions?type=modele&q=AS-200", headers=h).json() == []
+    imp = c.post("/api/referentiel/openfda/importer", headers=entete(root), json={"elements": [cand["candidats"][0]]}).json()
+    assert imp["crees"] == 3
+    assert c.get("/api/referentiel/suggestions?type=modele&q=AS-200", headers=h).json()[0]["fabricant"] == "Acme Steril"
+    assert c.post("/api/referentiel/openfda/importer", headers=entete(root), json={"elements": [cand["candidats"][0]]}).json()["crees"] == 0   # sans doublon
+    async def panne(q):
+        import httpx
+        raise httpx.ConnectError("hors ligne")
+    monkeypatch.setattr(ref, "interroger_openfda", panne)
+    assert c.post("/api/referentiel/openfda/chercher", headers=entete(root), json={"q": "autoclave"}).status_code == 502

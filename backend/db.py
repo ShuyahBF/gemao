@@ -57,3 +57,7 @@ async def ensure_indexes() -> None:
     await db.codes_connexion.create_index("expire_dt", expireAfterSeconds=0)   # purge automatique des codes périmés
     # Un message WhatsApp entrant n'est traité qu'une fois (rejeu d'un webhook = ignoré)
     await db.wa_vus.create_index([("client_id", 1), ("message_id", 1)], unique=True)
+    await db.fichiers.create_index([("client_id", 1), ("equipement_id", 1)])   # photos et documents d'un équipement
+    await db.fichiers.create_index("id", unique=True)
+    await db.referentiel.create_index("cle", unique=True)
+    await db.referentiel.create_index([("type", 1), ("domaine", 1), ("nom_norm", 1)])
