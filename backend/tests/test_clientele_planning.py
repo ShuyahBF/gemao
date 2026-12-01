@@ -105,3 +105,40 @@ def test_import_equipements_en_lot(app_client, duo):
     assert r2["mis_a_jour"] == 1
     e1 = {e["code"]: e for e in app_client.get("/api/equipements", headers=a).json()}["IMP-1"]
     assert e1["modele"] == "3870" and e1["fabricant"] == "Tuttnauer" and e1["clientele_id"]      # cellule vide : rien d'effacé
+
+
+def test_import_pieces_en_lot(app_client, duo):
+    a = duo["Zeta"]
+    r = app_client.post("/api/pieces/import", headers=a, json={"lignes": [
+        {"code": "P-1", "nom": "Filtre", "stock": 10, "seuil": 3, "prix_unitaire": 8500}, {"code": "P-2", "nom": "Joint"},
+        {"code": "P-3", "nom": "Négatif", "stock": -1}, {"code": "p-1", "nom": "Doublon"}]}).json()
+    assert (r["crees"], r["rejetes"]) == (2, 2) and {d["ligne"] for d in r["details"]} == {3, 4}
+    r2 = app_client.post("/api/pieces/import", headers=a, json={"lignes": [{"code": "P-1", "nom": "Filtre", "stock": 4}], "mettre_a_jour": True}).json()
+    assert r2["mis_a_jour"] == 1
+    p1 = next(p for p in app_client.get("/api/pieces", headers=a).json() if p["code"] == "P-1")
+    assert p1["stock"] == 4 and p1["prix_unitaire"] == 8500 and p1["seuil"] == 3       # seul le stock du fichier a changé
+
+
+def test_whatsapp_au_client_a_l_echeance_preventive(app_client, duo, faux_sawali):
+    from conftest import attendre
+    import json as _json
+    a = duo["Zeta"]
+    f = _fiche(app_client, a, "Clinique Rappel", whatsapp="70 55 55 55")
+    e = app_client.post("/api/equipements", headers=a, json={"code": "RAP-1", "nom": "Autoclave", "clientele_id": f["id"]}).json()
+    e2 = app_client.post("/api/equipements", headers=a, json={"code": "RAP-2", "nom": "Sans client"}).json()
+    for eq, prevenir in ((e, True), (e2, True)):
+        app_client.post("/api/preventif", headers=a, json={"equipement_id": eq["id"], "titre": "Contrôle annuel", "periodicite_jours": 30, "prochaine_date": "2020-01-01", "prevenir_client": prevenir})
+    faux_sawali.clear()
+    assert app_client.post("/api/preventif/generer", headers=a).json()["nombre"] >= 2     # (les plans des autres tests de l'entité sont échus aussi)
+    import time; attendre(faux_sawali, 1); time.sleep(0.4)
+    messages = [_json.loads(x["corps"]) for x in faux_sawali]
+    rappels = [m for m in messages if "Contrôle annuel" in m["message"]]
+    assert len(rappels) == 1 and "RAP-1" in rappels[0]["message"]      # seul l'équipement rattaché à un client déclenche un message
+    assert rappels[0]["to"].endswith("70555555")
+    # Plan réglé sur « ne pas prévenir » : aucun message
+    e3 = app_client.post("/api/equipements", headers=a, json={"code": "RAP-3", "nom": "Four", "clientele_id": f["id"]}).json()
+    app_client.post("/api/preventif", headers=a, json={"equipement_id": e3["id"], "titre": "Silence", "periodicite_jours": 30, "prochaine_date": "2020-01-01", "prevenir_client": False})
+    faux_sawali.clear()
+    assert app_client.post("/api/preventif/generer", headers=a).json()["nombre"] >= 1
+    time.sleep(0.4)
+    assert not [x for x in faux_sawali if "Silence" in _json.loads(x["corps"])["message"]]

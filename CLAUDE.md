@@ -107,3 +107,8 @@ GeMAO = GMAO multi-clients (FastAPI + MongoDB + React) ; chaque client a son ém
 - `whatsapp.correspondance(client_id, tel)` : numéro connu = clientèle ACTIVE (téléphone ou WhatsApp) ou utilisateur actif de l'entité (équipe interne : code de connexion, affectation) ; `envoyer` refuse tout autre numéro (statut `refuse_hors_clientele`, rien n'est envoyé, tracé dans le journal). Comparaison sur les 8 derniers chiffres.
 - Message ENTRANT d'un numéro inconnu : gardé dans le journal, AUCUNE réponse ; `POST /whatsapp/messages/{id}/enregistrer-client` (bouton « Enregistrer comme client ») crée la fiche (numéro = téléphone et WhatsApp) ; ensuite GeMAO peut répondre. Un client de la clientèle signale une panne (`PANNE <code> …`) sur SES équipements seulement.
 - Plus tard : une ligne WhatsApp privée par entité (comme ALBARKA dans SAWALI). Tests : `test_message_inconnu_enregistre_comme_client_puis_reponse`.
+
+## Pièces en lot, WhatsApp à l'échéance (lot 25, propriétaire 01/12/2026 : « oui implémente »)
+- Pièces et stock → « Importer » : `lib/importPieces.js` (testé) + `POST /pieces/import` (clé = code ; mise à jour : seuls les champs du fichier changent, un changement de stock est tracé « Correction par import »), via `ImportCsv.jsx`.
+- `preventif._prevenir_client` : à la génération d'une échéance (`POST /preventif/generer`), WhatsApp au CLIENT de l'équipement (numéro WhatsApp, sinon téléphone) en arrière-plan ; case « Prévenir le client » par plan (`prevenir_client`, vrai par défaut) ; la règle « numéro de la clientèle » du lot 24 s'applique. La génération reste déclenchée par le bouton « Générer les échéances » (pas de tâche planifiée).
+- Bulle Interventions sur fond JAUNE (demande du propriétaire : invisible sur le pied de page sombre).
