@@ -1,4 +1,4 @@
-import { ArrowLeft, Ban, BadgeCheck, Boxes, Building2, CalendarClock, ChevronDown, CircleCheck, CircleUser, CircleX, ClipboardList, Cog, Copy, Eye, EyeOff, Fingerprint,
+import { Activity, AtSign, Barcode, Calendar, CalendarCheck, Clock, Download, ExternalLink, Factory, FileText, Gauge, Hash, History, Image, ImagePlus, Images, Info, MapPin, Package, Repeat, Search, StickyNote, Tag, Tags, TriangleAlert, Upload, User, ArrowLeft, Ban, BadgeCheck, Boxes, Building2, CalendarClock, ChevronDown, CircleCheck, CircleUser, CircleX, ClipboardList, Cog, Copy, Eye, EyeOff, Fingerprint,
   Flame, Globe, Hourglass, KeyRound, LayoutDashboard, Link2, LockKeyhole, LogIn, LogOut, Mail, Menu, MessageCircle, Pause, Pencil, Play, Plus, RefreshCw, Save, Send, Settings,
   ShieldCheck, Smartphone, Trash2, UserCheck, Users, Wrench, X, Circle } from "lucide-react";
 
@@ -8,6 +8,9 @@ const ICONES = {
   parametres: Settings, clients: Building2, compte: CircleUser, retour: ArrowLeft, interdit: Ban, valide: BadgeCheck, bas: ChevronDown, ok: CircleCheck, non: CircleX,
   liste: ClipboardList, copier: Copy, voir: Eye, masquer: EyeOff, empreinte: Fingerprint, urgent: Flame, monde: Globe, attente: Hourglass, cle: KeyRound,
   lien: Link2, verrou: LockKeyhole, entrer: LogIn, sortir: LogOut, courrier: Mail, menu: Menu, pause: Pause, demarrer: Play, ajouter: Plus, actualiser: RefreshCw,
+  serie: Barcode, fabricant: Factory, modele: Tag, lieu: MapPin, categories: Tags, criticite: Gauge, etat: Activity, date: Calendar, dateok: CalendarCheck,
+  photo: Image, photoajout: ImagePlus, photos: Images, document: FileText, televerser: Upload, historique: History, piece: Package, info: Info, note: StickyNote,
+  personne: User, horloge: Clock, telecharger: Download, ouvrir: ExternalLink, attention: TriangleAlert, arobase: AtSign, cycle: Repeat, chercher: Search, ref: Hash,
   enregistrer: Save, envoyer: Send, bouclier: ShieldCheck, telephone: Smartphone, supprimer: Trash2, modifier: Pencil, affecter: UserCheck, fermer: X,
 };
 

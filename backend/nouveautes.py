@@ -3,6 +3,9 @@
 RUBRIQUES = ("Version Et Nouveautés", "WhatsApp Et Clés HMAC", "Connexion Sécurisée", "Pays Et Devises", "Performances")
 
 NOUVEAUTES = [
+    {"lot": "19", "titre": "Fiche équipement complète et fenêtres professionnelles",
+     "description": "Équipement : fabricant, modèle, n° de série, cycle de vie, pièces de rechange liées, historique, photos et documents ; catalogue du client ; toutes les fenêtres de création et de modification redessinées.",
+     "date": "2026-12-01", "rubrique": "Version Et Nouveautés"},
     {"lot": "18", "titre": "Utilisateurs modifiables, WhatsApp fiabilisé",
      "description": "Un utilisateur se modifie (nom, e-mail, téléphone, rôle) et s'inactive ou se réactive ; le dernier administrateur est protégé. Une PANNE WhatsApp sur équipement inactif ou à description très courte reçoit une réponse claire.",
      "date": "2026-12-01", "rubrique": "Version Et Nouveautés"},

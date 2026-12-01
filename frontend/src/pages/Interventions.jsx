@@ -6,7 +6,7 @@ import Entete from "../components/Entete.jsx";
 import { BoutonIcone, Bouton, Pico } from "../components/Pico.jsx";
 import Tableau from "../components/Tableau.jsx";
 import { useMoi } from "../App.jsx";
-import Modal from "../components/Modal.jsx";
+import { Fenetre, PiedEnregistrer, Section, Champ } from "../components/Formulaire.jsx";
 
 const STATUTS = { demande: "Demande", planifiee: "Planifiée", en_cours: "En cours", terminee: "Terminée", annulee: "Annulée" };
 
@@ -17,7 +17,6 @@ export default function Interventions() {
   const [equipements, setEquipements] = useState([]);
   const [techniciens, setTechniciens] = useState([]);
   const [pieces, setPieces] = useState([]);
-  const [f, setF] = useState({ equipement_id: "", titre: "", priorite: "normale", arret_production: false });
   const [cloture, setCloture] = useState(null);   // intervention en cours de clôture
   const [edition, setEdition] = useState(null);   // intervention en cours de modification
   const technique = moi.role !== "demandeur";
@@ -34,34 +33,29 @@ export default function Interventions() {
     try { await api(`/interventions/${ot.id}/${action}`, { methode: "POST", corps }); toast(`${ot.numero} : ${action} effectué.`, "ok"); setCloture(null); charger(); }
     catch (e) { toast(e.message, "erreur"); }
   };
-  const demander = async (e) => {
-    e.preventDefault();
-    try { await api("/interventions", { methode: "POST", corps: f }); toast("Demande enregistrée.", "ok"); setF({ ...f, titre: "" }); charger(); }
-    catch (err) { toast(err.message, "erreur"); }
-  };
-  // Enregistre la modification d'une intervention ouverte (équipement, titre, description, type, priorité, arrêt, date prévue).
+  const VIERGE = { equipement_id: "", titre: "", description: "", type: "corrective", priorite: "normale", arret_production: false, date_prevue: "" };
+  // Ouvre la fenêtre : création (o = null) ou modification d'une intervention ouverte.
+  const ouvrir = (o) => { const base = { ...VIERGE, ...Object.fromEntries(Object.entries(o || {}).filter(([k]) => k in VIERGE).map(([k, v]) => [k, v ?? ""])) }; setEdition({ id: o?.id, numero: o?.numero, initial: base, f: base }); };
+  const maj = (k) => (e) => setEdition({ ...edition, f: { ...edition.f, [k]: e.target.value } });
+  const modifie = edition && JSON.stringify(edition.f) !== JSON.stringify(edition.initial);
+  // Création (POST) ou modification (PATCH) d'une intervention.
   const enregistrer = async (e) => {
     e.preventDefault();
-    const { id, equipement_id, titre, description, type, priorite, arret_production, date_prevue } = edition;
-    try { await api(`/interventions/${id}`, { methode: "PATCH", corps: { equipement_id, titre, description: description || "", type, priorite, arret_production: !!arret_production, date_prevue: date_prevue || null } });
-      toast("Intervention modifiée.", "ok"); setEdition(null); charger(); }
-    catch (err) { toast(err.message, "erreur"); }
+    const { equipement_id, titre, description, type, priorite, arret_production, date_prevue } = edition.f;
+    toast(edition.id ? "Enregistrement de l'intervention en cours…" : "Création de l'intervention en cours…");
+    try {
+      if (edition.id) await api(`/interventions/${edition.id}`, { methode: "PATCH", corps: { equipement_id, titre, description: description || "", type, priorite, arret_production: !!arret_production, date_prevue: date_prevue || null } });
+      else await api("/interventions", { methode: "POST", corps: { equipement_id, titre, description: description || null, type, priorite, arret_production: !!arret_production } });
+      toast(edition.id ? "Intervention modifiée." : "Demande enregistrée.", "ok"); setEdition(null); charger();
+    } catch (err) { toast(err.message, "erreur"); }
   };
   // Un demandeur ne modifie que sa propre demande non prise en charge ; le serveur le contrôle aussi.
   const modifiable = (o) => ["demande", "planifiee", "en_cours"].includes(o.statut) && (technique || (o.statut === "demande" && o.demandeur_id === moi.id));
   return (
     <>
-      <Entete titre="Interventions" charger={charger} unite="intervention(s)" />
+      <Entete titre="Interventions" charger={charger} unite="intervention(s)">
+        <Bouton nom="ajouter" variante="accent" onClick={() => ouvrir(null)}>Nouvelle intervention</Bouton></Entete>
       {erreur && <p className="erreur">{erreur}</p>}
-      <form className="ligne-form" onSubmit={demander}>
-        <select value={f.equipement_id} onChange={(e) => setF({ ...f, equipement_id: e.target.value })} required>
-          <option value="">— Équipement —</option>{equipements.filter((e) => e.actif !== false).map((e) => <option key={e.id} value={e.id}>{e.code} — {e.nom}</option>)}</select>
-        <input placeholder="Panne ou travail à faire" value={f.titre} onChange={(e) => setF({ ...f, titre: e.target.value })} required minLength={3} />
-        <select value={f.priorite} onChange={(e) => setF({ ...f, priorite: e.target.value })}>
-          {["basse", "normale", "haute", "urgente"].map((p) => <option key={p} value={p}>Priorité {p}</option>)}</select>
-        <label><input type="checkbox" checked={f.arret_production} onChange={(e) => setF({ ...f, arret_production: e.target.checked })} /> Arrêt de production</label>
-        <BoutonIcone type="submit" nom="ajouter" titre="Déclarer l'intervention" variante="primaire" />
-      </form>
       <Tableau lignes={lignes} vide="Aucune intervention." colonnes={[
         { titre: "N°", valeur: (o) => o.numero, rendu: (o) => <b className="ref">{o.numero}</b> }, { titre: "Équipement", valeur: (o) => o.equipement_code },
         { titre: "Titre", valeur: (o) => o.titre }, { titre: "Priorité", valeur: (o) => o.priorite, rendu: (o) => <span className={`badge p-${o.priorite}`}>{o.priorite === "urgente" && <Pico nom="urgent" taille={13} />}{o.priorite}</span> },
@@ -69,39 +63,47 @@ export default function Interventions() {
         { titre: `Coût (${devise})`, valeur: (o) => o.cout_total, nombre: true, rendu: (o) => o.cout_total != null ? <span className="ok-texte">{o.cout_total.toLocaleString("fr-FR")}</span> : "—" },
         { titre: "Actions", action: true, valeur: () => null, rendu: (o) => (!technique && !modifiable(o)) ? null : (
           <span className="actions">
-            {modifiable(o) && <BoutonIcone nom="modifier" titre="Modifier l'intervention" onClick={() => setEdition({ ...o })} />}
+            {modifiable(o) && <BoutonIcone nom="modifier" titre="Modifier l'intervention" onClick={() => ouvrir(o)} />}
             {technique && o.statut === "demande" && <select defaultValue="" aria-label="Affecter à un technicien" style={{ height: 36, fontSize: ".82rem" }} onChange={(e) => e.target.value && agir(o, "planifier", { technicien_id: e.target.value })}>
               <option value="">Affecter à…</option>{techniciens.map((t) => <option key={t.id} value={t.id}>{t.nom}</option>)}</select>}
             {technique && ["demande", "planifiee"].includes(o.statut) && <BoutonIcone nom="demarrer" titre="Démarrer l'intervention" variante="accent" onClick={() => agir(o, "demarrer")} />}
             {technique && o.statut === "en_cours" && <BoutonIcone nom="ok" titre="Clôturer l'intervention" variante="primaire" onClick={() => setCloture({ ot: o, rapport: "", main_oeuvre: 0, piece_id: "", quantite: 1, pieces: [] })} />}
             {technique && ["demande", "planifiee", "en_cours"].includes(o.statut) && <BoutonIcone nom="non" titre="Annuler l'intervention" variante="danger" onClick={() => agir(o, "annuler")} />}
           </span>) }]} />
-      {edition && <Modal onFermer={() => setEdition(null)}><form className="carte" onSubmit={enregistrer}>
-        <h3>Modifier {edition.numero}</h3>
-        <label>Équipement<select value={edition.equipement_id} onChange={(e) => setEdition({ ...edition, equipement_id: e.target.value })}>
-          {equipements.filter((e) => e.actif !== false || e.id === edition.equipement_id).map((e) => <option key={e.id} value={e.id}>{e.code} — {e.nom}</option>)}</select></label>
-        <label>Titre<input value={edition.titre} minLength={3} required onChange={(e) => setEdition({ ...edition, titre: e.target.value })} /></label>
-        <label>Description<textarea value={edition.description || ""} onChange={(e) => setEdition({ ...edition, description: e.target.value })} /></label>
-        <label>Type<select value={edition.type} onChange={(e) => setEdition({ ...edition, type: e.target.value })}><option value="corrective">Corrective</option><option value="preventive">Préventive</option><option value="amelioration">Amélioration</option></select></label>
-        <label>Priorité<select value={edition.priorite} onChange={(e) => setEdition({ ...edition, priorite: e.target.value })}>{["basse", "normale", "haute", "urgente"].map((p) => <option key={p} value={p}>{p}</option>)}</select></label>
-        <label>Date prévue<input type="date" value={edition.date_prevue || ""} onChange={(e) => setEdition({ ...edition, date_prevue: e.target.value })} /></label>
-        <label><input type="checkbox" checked={!!edition.arret_production} onChange={(e) => setEdition({ ...edition, arret_production: e.target.checked })} /> Arrêt de production</label>
-        <div className="actions"><Bouton type="submit" variante="primaire" nom="enregistrer">Enregistrer</Bouton><Bouton onClick={() => setEdition(null)}>Annuler</Bouton></div>
-      </form></Modal>}
-      {cloture && (
-        <Modal onFermer={() => setCloture(null)}><form className="carte" onSubmit={(e) => { e.preventDefault(); agir(cloture.ot, "cloturer", { rapport: cloture.rapport, cout_main_oeuvre: Number(cloture.main_oeuvre) || 0, pieces: cloture.pieces }); }}>
-          <h3>Clôturer {cloture.ot.numero}</h3>
-          <textarea placeholder="Rapport d'intervention" value={cloture.rapport} onChange={(e) => setCloture({ ...cloture, rapport: e.target.value })} required minLength={3} />
-          <div className="ligne-form">
-            <select value={cloture.piece_id} onChange={(e) => setCloture({ ...cloture, piece_id: e.target.value })}>
-              <option value="">— Pièce utilisée —</option>{pieces.map((p) => <option key={p.id} value={p.id}>{p.code} — {p.nom} (stock {p.stock})</option>)}</select>
-            <input type="number" min="0.01" step="any" value={cloture.quantite} onChange={(e) => setCloture({ ...cloture, quantite: e.target.value })} />
-            <BoutonIcone nom="ajouter" titre="Ajouter la pièce" onClick={() => cloture.piece_id && setCloture({ ...cloture, pieces: [...cloture.pieces, { piece_id: cloture.piece_id, quantite: Number(cloture.quantite) }], piece_id: "" })} />
-          </div>
-          {cloture.pieces.map((p, i) => <div key={i} className="puce">{pieces.find((x) => x.id === p.piece_id)?.nom} × {p.quantite}</div>)}
-          <input type="number" min="0" placeholder={`Main d'œuvre (${devise})`} value={cloture.main_oeuvre} onChange={(e) => setCloture({ ...cloture, main_oeuvre: e.target.value })} />
-          <div className="actions"><Bouton type="submit" variante="primaire" nom="ok">Valider la clôture</Bouton><Bouton onClick={() => setCloture(null)}>Annuler</Bouton></div>
-        </form></Modal>)}
+      {edition && <Fenetre titre={edition.id ? `Modifier ${edition.numero}` : "Nouvelle intervention"} sousTitre={edition.id ? edition.initial.titre : "Déclarez une panne ou un travail à faire"}
+        icone="interventions" couleur="#2563eb" large onFermer={() => setEdition(null)} onSubmit={enregistrer}
+        pied={<PiedEnregistrer modifie={modifie} onAnnuler={() => setEdition(null)} desactive={!modifie} libelle={edition.id ? "Enregistrer" : "Déclarer l'intervention"} />}>
+        <Section titre="Quoi et où" icone="equipements" couleur="#2563eb" colonnes={1}>
+          <Champ libelle="Équipement" icone="equipements" requis><select value={edition.f.equipement_id} required onChange={maj("equipement_id")}>
+            <option value="">— Choisir un équipement —</option>{equipements.filter((e) => e.actif !== false || e.id === edition.f.equipement_id).map((e) => <option key={e.id} value={e.id}>{e.code} — {e.nom}</option>)}</select></Champ>
+          <Champ libelle="Panne ou travail à faire" icone="interventions" requis><input value={edition.f.titre} minLength={3} maxLength={160} required onChange={maj("titre")} placeholder="Fuite d'huile sur le groupe" /></Champ>
+          <Champ libelle="Description détaillée"><textarea value={edition.f.description} onChange={maj("description")} placeholder="Symptômes, circonstances, consignes…" /></Champ>
+        </Section>
+        <Section titre="Priorité et planning" icone="urgent" couleur="var(--accent)">
+          <Champ libelle="Type" icone="categories"><select value={edition.f.type} onChange={maj("type")}><option value="corrective">Corrective</option><option value="preventive">Préventive</option><option value="amelioration">Amélioration</option></select></Champ>
+          <Champ libelle="Priorité" icone="criticite"><select value={edition.f.priorite} onChange={maj("priorite")}>{["basse", "normale", "haute", "urgente"].map((p) => <option key={p} value={p}>{p[0].toUpperCase() + p.slice(1)}</option>)}</select></Champ>
+          {edition.id && <Champ libelle="Date prévue" icone="date" large><input type="date" value={edition.f.date_prevue} onChange={maj("date_prevue")} /></Champ>}
+          <label className="case large"><input type="checkbox" checked={!!edition.f.arret_production} onChange={(e) => setEdition({ ...edition, f: { ...edition.f, arret_production: e.target.checked } })} /> <span><b>Arrêt de production</b> — l'équipement passe « en panne »</span></label>
+        </Section>
+      </Fenetre>}
+      {cloture && <Fenetre titre={`Clôturer ${cloture.ot.numero}`} sousTitre={cloture.ot.titre} icone="ok" couleur="#12805c" onFermer={() => setCloture(null)}
+        onSubmit={(e) => { e.preventDefault(); agir(cloture.ot, "cloturer", { rapport: cloture.rapport, cout_main_oeuvre: Number(cloture.main_oeuvre) || 0, pieces: cloture.pieces }); }}
+        pied={<><span className="etat-modif">Le stock des pièces utilisées sera décrémenté.</span><div className="actions"><Bouton nom="fermer" onClick={() => setCloture(null)}>Annuler</Bouton><Bouton type="submit" nom="ok" variante="accent">Valider la clôture</Bouton></div></>}>
+        <Section titre="Rapport d'intervention" icone="note" couleur="#2563eb" colonnes={1}>
+          <Champ libelle="Travaux réalisés" requis><textarea value={cloture.rapport} onChange={(e) => setCloture({ ...cloture, rapport: e.target.value })} required minLength={3} placeholder="Ce qui a été fait, constats, recommandations…" /></Champ>
+        </Section>
+        <Section titre="Pièces utilisées" icone="piece" couleur="#c95f06">
+          <Champ libelle="Pièce du stock" icone="piece"><select value={cloture.piece_id} onChange={(e) => setCloture({ ...cloture, piece_id: e.target.value })}>
+            <option value="">— Choisir —</option>{pieces.filter((p) => p.actif !== false).map((p) => <option key={p.id} value={p.id}>{p.code} — {p.nom} (stock {p.stock})</option>)}</select></Champ>
+          <Champ libelle="Quantité" icone="ref"><input type="number" min="0.01" step="any" value={cloture.quantite} onChange={(e) => setCloture({ ...cloture, quantite: e.target.value })} /></Champ>
+          <div className="champ large"><Bouton nom="ajouter" onClick={() => cloture.piece_id && setCloture({ ...cloture, pieces: [...cloture.pieces, { piece_id: cloture.piece_id, quantite: Number(cloture.quantite) }], piece_id: "" })}>Ajouter la pièce</Bouton></div>
+          {cloture.pieces.length > 0 && <div className="champ large liste-fiche">{cloture.pieces.map((p, i) => <div key={i} className="ligne-fiche"><div className="grand"><b>{pieces.find((x) => x.id === p.piece_id)?.nom}</b></div><span className="badge">× {p.quantite}</span>
+            <BoutonIcone nom="supprimer" titre="Retirer" variante="danger" onClick={() => setCloture({ ...cloture, pieces: cloture.pieces.filter((_, j) => j !== i) })} /></div>)}</div>}
+        </Section>
+        <Section titre="Coût" icone="ref" couleur="#12805c" colonnes={1}>
+          <Champ libelle={`Main d'œuvre (${devise})`} icone="ref"><input type="number" min="0" value={cloture.main_oeuvre} onChange={(e) => setCloture({ ...cloture, main_oeuvre: e.target.value })} /></Champ>
+        </Section>
+      </Fenetre>}
     </>
   );
 }
