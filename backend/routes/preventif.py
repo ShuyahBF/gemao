@@ -1,5 +1,6 @@
 """MAINTENANCE PRÉVENTIVE : plans périodiques par équipement ; la génération crée les OT échus."""
 import asyncio
+import whatsapp
 from datetime import date, timedelta
 from typing import Optional
 
@@ -19,6 +20,7 @@ class Plan(BaseModel):
     periodicite_jours: int = Field(ge=1, le=3650)
     prochaine_date: Optional[str] = None      # AAAA-MM-JJ ; aujourd'hui + périodicité si absent
     duree_jours: int = Field(default=1, ge=1, le=60)      # durée de l'opération (barre du diagramme de Gantt)
+    prevenir_client: bool = True                           # prévient le client par WhatsApp quand l'échéance est générée
 
 
 class ModifPlan(BaseModel):
@@ -27,6 +29,7 @@ class ModifPlan(BaseModel):
     prochaine_date: Optional[str] = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     actif: Optional[bool] = None            # false = inactivé, true = réactivé
     duree_jours: Optional[int] = Field(default=None, ge=1, le=60)
+    prevenir_client: Optional[bool] = None
 
 
 @router.get("")
@@ -109,9 +112,24 @@ async def creer(p: Plan, cid: str = Depends(client_actif), _=Depends(exiger("adm
         raise HTTPException(404, "Équipement introuvable.")
     prochaine = p.prochaine_date or ((await date_locale(cid)) + timedelta(days=p.periodicite_jours)).isoformat()
     doc = {"id": nouvel_id(), "client_id": cid, "equipement_id": eq["id"], "equipement_nom": eq["nom"], "titre": p.titre,
-           "periodicite_jours": p.periodicite_jours, "prochaine_date": prochaine, "duree_jours": p.duree_jours, "actif": True, "cree_le": maintenant()}
+           "periodicite_jours": p.periodicite_jours, "prochaine_date": prochaine, "duree_jours": p.duree_jours, "prevenir_client": p.prevenir_client, "actif": True, "cree_le": maintenant()}
     await db.plans.insert_one(dict(doc))
     return doc
+
+
+async def _prevenir_client(cid: str, plan: dict, eq: dict, ot: dict, jour: str) -> None:
+    """WhatsApp au CLIENT FINAL de l'équipement quand l'échéance est générée (arrière-plan : règle 7). Rien si le plan est réglé sur « ne pas prévenir »,
+    si l'équipement n'a pas de client, ou si le client n'a ni WhatsApp ni téléphone. La règle « numéro de la clientèle » est appliquée par whatsapp.envoyer."""
+    if plan.get("prevenir_client", True) is False or not eq.get("clientele_id"):
+        return
+    fiche = await db.clientele.find_one({"id": eq["clientele_id"], "client_id": cid, "actif": {"$ne": False}}, SANS_ID)
+    numero = (fiche or {}).get("whatsapp") or (fiche or {}).get("telephone")
+    client = await db.clients.find_one({"id": cid}, SANS_ID)
+    if not numero or not client or client.get("wa_actif", True) is False:
+        return
+    texte = (f"GeMAO — {client['nom']} : maintenance préventive « {plan['titre']} » sur {eq['nom']} ({eq['code']}) à effectuer le {jour[8:10]}/{jour[5:7]}/{jour[:4]}. "
+             f"Référence {ot['numero']}.")
+    whatsapp.en_arriere_plan(whatsapp.envoyer(client, numero, texte, ot["numero"]))
 
 
 @router.post("/generer")
@@ -122,7 +140,7 @@ async def generer(cid: str = Depends(client_actif), u: dict = Depends(exiger("ad
     aujourdhui = jour.isoformat()
     crees = []
     async for plan in db.plans.find({"client_id": cid, "actif": True, "prochaine_date": {"$lte": aujourdhui}}, SANS_ID):
-        eq = await db.equipements.find_one({"id": plan["equipement_id"], "client_id": cid}, {"actif": 1})
+        eq = await db.equipements.find_one({"id": plan["equipement_id"], "client_id": cid}, {"actif": 1, "nom": 1, "code": 1, "clientele_id": 1})
         if not eq or eq.get("actif", True) is False:
             continue                         # équipement inactif ou supprimé : aucune intervention générée
         # Réservation atomique du plan : deux clics simultanés ne créent pas deux OT
@@ -132,6 +150,7 @@ async def generer(cid: str = Depends(client_actif), u: dict = Depends(exiger("ad
             ot = await creer_ot(cid, u["id"], Demande(equipement_id=plan["equipement_id"], titre=plan["titre"],
                                                        type="preventive", priorite="normale"), source="preventif")
             crees.append(ot["numero"])
+            await _prevenir_client(cid, plan, eq, ot, aujourdhui)
     return {"crees": crees, "nombre": len(crees)}
 
 

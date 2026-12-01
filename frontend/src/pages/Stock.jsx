@@ -6,6 +6,8 @@ import Entete from "../components/Entete.jsx";
 import { BoutonIcone, Bouton } from "../components/Pico.jsx";
 import Tableau from "../components/Tableau.jsx";
 import { Fenetre, PiedEnregistrer, Section, Champ } from "../components/Formulaire.jsx";
+import ImportCsv from "../components/ImportCsv.jsx";
+import { analyserPieces, MODELE_CSV } from "../lib/importPieces.js";
 import { useMoi } from "../App.jsx";
 
 const VIERGE = { code: "", nom: "", unite: "pièce", stock: 0, seuil: 0, prix_unitaire: 0, actif: true };
@@ -17,6 +19,7 @@ export default function Stock() {
   const moi = useMoi(); const { devise } = moi;
   const peutEcrire = moi.role !== "demandeur";
   const [edition, setEdition] = useState(null);       // { initial, f } ; initial.id absent = création
+  const [importer, setImporter] = useState(false);    // fenêtre d'import en lot
   const ouvrir = (p) => { const base = { ...VIERGE, ...(p || {}) }; setEdition({ id: p?.id, initial: base, f: base }); };
   const maj = (k) => (e) => setEdition({ ...edition, f: { ...edition.f, [k]: e.target.value } });
   const modifie = edition && JSON.stringify(edition.f) !== JSON.stringify(edition.initial);
@@ -46,8 +49,13 @@ export default function Stock() {
   return (
     <>
       <Entete titre="Pièces Et Stock" charger={charger} unite="pièce(s)">
+        {peutEcrire && <Bouton nom="televerser" onClick={() => setImporter(true)}>Importer</Bouton>}
         {peutEcrire && <Bouton nom="ajouter" variante="accent" onClick={() => ouvrir(null)}>Nouvelle pièce</Bouton>}
       </Entete>
+      {importer && <ImportCsv titre="Importer des pièces" url="/pieces/import" analyser={analyserPieces} modele={MODELE_CSV} fichierModele="modele-pieces.csv" unite="pièce(s)"
+        aide={<>Première ligne = titres : <b>code</b> et <b>nom</b> (obligatoires), unite, stock, seuil, prix_unitaire.</>}
+        colonnes={[["Code", (d) => d.code], ["Nom", (d) => d.nom], ["Stock", (d) => d.stock], ["Prix", (d) => d.prix_unitaire]]}
+        existants="pièces" onFermer={() => setImporter(false)} onFait={charger} />}
       {erreur && <p className="erreur">{erreur}</p>}
       <Tableau lignes={lignes} vide="Aucune pièce." colonnes={[
         { titre: "Code", valeur: (p) => p.code, rendu: (p) => <b className="ref">{p.code}</b> }, { titre: "Pièce", valeur: (p) => p.nom },

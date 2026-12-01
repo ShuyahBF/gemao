@@ -2,7 +2,7 @@
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from db import SANS_ID, db
 from outils import client_actif, exiger, maintenant, nouvel_id, utilisateur_courant
@@ -64,6 +64,52 @@ async def creer(p: Piece, cid: str = Depends(client_actif), _=Depends(exiger("ad
     doc["code"] = p.code.strip()
     await db.pieces.insert_one(dict(doc))
     return doc
+
+
+MAX_IMPORT = 500          # lignes par import (garde-fou)
+
+
+class Import(BaseModel):
+    lignes: list = Field(max_length=MAX_IMPORT)
+    mettre_a_jour: bool = False       # true : une pièce de même code est mise à jour ; false : elle est ignorée
+
+
+@router.post("/import")
+async def importer(i: Import, cid: str = Depends(client_actif), _=Depends(exiger("admin", "technicien"))):
+    """IMPORT EN LOT des pièces de rechange (clé = code). Chaque ligne est validée SÉPARÉMENT. Mise à jour : seuls les champs renseignés
+    remplacent ceux de la fiche ; un changement de STOCK est tracé comme mouvement (correction par import), comme à l'écran."""
+    connues = {p["code"].lower(): p async for p in db.pieces.find({"client_id": cid}, SANS_ID)}
+    crees = maj = 0
+    rejets = []
+    for n, brut in enumerate(i.lignes, start=1):
+        try:
+            p = Piece(**(brut if isinstance(brut, dict) else {}))
+        except ValidationError as e:
+            rejets.append({"ligne": n, "code": (brut or {}).get("code") if isinstance(brut, dict) else None,
+                           "raison": "; ".join(f"{'.'.join(map(str, x['loc']))} : {x['msg']}" for x in e.errors())})
+            continue
+        champs = p.model_dump()
+        champs["code"] = champs["code"].strip()
+        avant = connues.get(champs["code"].lower())
+        if avant and not i.mettre_a_jour:
+            rejets.append({"ligne": n, "code": champs["code"], "raison": "Code déjà utilisé (ignoré)."})
+        elif avant:
+            donnees = brut if isinstance(brut, dict) else {}
+            garde = {k: v for k, v in champs.items() if k in donnees and k != "actif"}       # seuls les champs présents dans le fichier
+            garde.pop("code", None)
+            if garde:
+                await db.pieces.update_one({"id": avant["id"], "client_id": cid}, {"$set": garde})
+            if "stock" in garde and garde["stock"] != avant.get("stock", 0):
+                ecart = garde["stock"] - avant.get("stock", 0)
+                await db.mouvements.insert_one({"id": nouvel_id(), "client_id": cid, "piece_id": avant["id"], "sens": "entree" if ecart > 0 else "sortie",
+                                                "quantite": abs(ecart), "motif": "Correction par import", "le": maintenant()})
+            maj += 1
+        else:
+            doc = {"id": nouvel_id(), "client_id": cid, **champs, "cree_le": maintenant()}
+            await db.pieces.insert_one(dict(doc))
+            connues[champs["code"].lower()] = doc                # deux lignes du même code dans le fichier : la seconde est un doublon
+            crees += 1
+    return {"crees": crees, "mis_a_jour": maj, "rejetes": len(rejets), "details": rejets[:100]}
 
 
 @router.patch("/{pid}")

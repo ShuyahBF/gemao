@@ -3,6 +3,9 @@
 RUBRIQUES = ("Version Et Nouveautés", "WhatsApp Et Clés HMAC", "Connexion Sécurisée", "Pays Et Devises", "Performances")
 
 NOUVEAUTES = [
+    {"lot": "25", "titre": "Pièces en lot, WhatsApp au client à l'échéance, bulle jaune",
+     "description": "Pièces et stock → Importer (CSV) ; à la génération d'une échéance préventive, le client de l'équipement est prévenu par WhatsApp (case réglable par plan) ; la bulle Interventions passe sur fond jaune, bien visible.",
+     "date": "2026-12-01", "rubrique": "WhatsApp Et Clés HMAC"},
     {"lot": "24", "titre": "WhatsApp : clientèle seulement, messages inconnus enregistrables",
      "description": "GeMAO n'écrit qu'aux numéros de la clientèle (et de l'équipe) ; tout numéro peut écrire, un message d'un inconnu est gardé sans réponse et s'enregistre comme client en un clic ; un client signale une panne sur ses équipements.",
      "date": "2026-12-01", "rubrique": "WhatsApp Et Clés HMAC"},

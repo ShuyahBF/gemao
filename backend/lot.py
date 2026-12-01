@@ -4,6 +4,6 @@ LOT = numéro de la PR fusionnée ; à mettre à jour à CHAQUE déploiement (ce
 du service Render, qui ne redéploie un `rootDir` que si un fichier de son dossier change).
 VERSION = compteur de déploiements « 1.N » : +1 à chaque déploiement.
 Une nouveauté portant le MÊME numéro de lot doit exister dans nouveautes.py (test test_regle_nouveautes)."""
-LOT = "24"
-VERSION = "1.24"
-LOT_LIBELLE = "WhatsApp : GeMAO n'écrit qu'aux numéros de la clientèle ; un message inconnu s'enregistre comme client"
+LOT = "25"
+VERSION = "1.25"
+LOT_LIBELLE = "Import en lot des pièces, WhatsApp au client à l'échéance préventive, bulle Interventions jaune"
