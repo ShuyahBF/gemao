@@ -3,6 +3,9 @@
 RUBRIQUES = ("Version Et Nouveautés", "WhatsApp Et Clés HMAC", "Connexion Sécurisée", "Pays Et Devises", "Performances")
 
 NOUVEAUTES = [
+    {"lot": "21", "titre": "Clientèle, calendrier et Gantt, bulles flottantes",
+     "description": "Chaque entité a sa clientèle (adresse, géolocalisation, contact, téléphone, WhatsApp) ; équipements, plans et interventions se filtrent par client ; les échéances préventives se voient en calendrier mensuel et en diagramme de Gantt ; Interventions, Maintenance préventive et WhatsApp passent en bulles flottantes.",
+     "date": "2026-12-01", "rubrique": "Version Et Nouveautés"},
     {"lot": "20", "titre": "Référentiel des équipements et avis de nouvelle version",
      "description": "Suggestions de fabricants, catégories et modèles par domaine (médical, laboratoire, énergie, froid, industrie…), import openFDA par le super-administrateur ; un bandeau prévient quand une nouvelle version est déployée.",
      "date": "2026-12-01", "rubrique": "Version Et Nouveautés"},

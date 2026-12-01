@@ -42,6 +42,7 @@ class Equipement(BaseModel):
     garantie_fin: Optional[str] = Field(default=None, pattern=DATE)
     notes: Optional[str] = Field(default=None, max_length=2000)
     pieces_liees: Optional[List[PieceLiee]] = None
+    clientele_id: Optional[str] = None      # client final de l'entité chez qui se trouve l'équipement
 
 
 class ModifEquipement(BaseModel):
@@ -61,11 +62,23 @@ class ModifEquipement(BaseModel):
     garantie_fin: Optional[str] = Field(default=None, pattern=DATE)
     notes: Optional[str] = Field(default=None, max_length=2000)
     pieces_liees: Optional[List[PieceLiee]] = None
+    clientele_id: Optional[str] = None      # chaîne vide = détacher l'équipement de son client
 
 
 @router.get("")
-async def lister(cid: str = Depends(client_actif)):
-    return [e async for e in db.equipements.find({"client_id": cid}, SANS_ID).sort("code", 1)]
+async def lister(clientele_id: Optional[str] = None, cid: str = Depends(client_actif)):
+    """Équipements de l'entité ; `?clientele_id=` ne garde que ceux d'un client final."""
+    f = {"client_id": cid, **({"clientele_id": clientele_id} if clientele_id else {})}
+    return [e async for e in db.equipements.find(f, SANS_ID).sort("code", 1)]
+
+
+async def _verifier_clientele(cid: str, clientele_id: Optional[str]) -> Optional[str]:
+    """Le client final doit exister chez CETTE entité ; vide = aucun."""
+    if not clientele_id:
+        return None
+    if not await db.clientele.find_one({"id": clientele_id, "client_id": cid}, {"_id": 1}):
+        raise HTTPException(404, "Client introuvable.")
+    return clientele_id
 
 
 async def _verifier_pieces(cid: str, liees) -> list:
@@ -86,6 +99,7 @@ async def creer(e: Equipement, cid: str = Depends(client_actif), _=Depends(exige
     doc = {"id": nouvel_id(), "client_id": cid, **e.model_dump(), "cree_le": maintenant()}
     doc["code"] = e.code.strip()
     doc["pieces_liees"] = await _verifier_pieces(cid, e.pieces_liees or [])
+    doc["clientele_id"] = await _verifier_clientele(cid, e.clientele_id)
     await db.equipements.insert_one(dict(doc))
     await enrichir(doc.get("domaine") or "", doc.get("fabricant") or "", doc.get("modele") or "", doc.get("categorie") or "")   # alimente le référentiel
     return doc
@@ -96,6 +110,8 @@ async def modifier(eid: str, m: ModifEquipement, cid: str = Depends(client_actif
     champs = {k: v for k, v in m.model_dump().items() if v is not None}
     if m.pieces_liees is not None:
         champs["pieces_liees"] = await _verifier_pieces(cid, m.pieces_liees)
+    if m.clientele_id is not None:
+        champs["clientele_id"] = await _verifier_clientele(cid, m.clientele_id)
     if "code" in champs:
         # Le code reste UNIQUE pour le client : on refuse celui d'un AUTRE équipement.
         champs["code"] = champs["code"].strip()

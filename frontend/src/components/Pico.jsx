@@ -1,6 +1,6 @@
 import { Activity, AtSign, Barcode, Calendar, CalendarCheck, Clock, Download, ExternalLink, Factory, FileText, Gauge, Hash, History, Image, ImagePlus, Images, Info, MapPin, Package, Repeat, Search, StickyNote, Tag, Tags, TriangleAlert, Upload, User, ArrowLeft, Ban, BadgeCheck, Boxes, Building2, CalendarClock, ChevronDown, CircleCheck, CircleUser, CircleX, ClipboardList, Cog, Copy, Eye, EyeOff, Fingerprint,
   Flame, Globe, Hourglass, KeyRound, LayoutDashboard, Link2, LockKeyhole, LogIn, LogOut, Mail, Menu, MessageCircle, Pause, Pencil, Play, Plus, RefreshCw, Save, Send, Settings,
-  ShieldCheck, Smartphone, Trash2, UserCheck, Users, Wrench, X, Circle } from "lucide-react";
+  ShieldCheck, Smartphone, Trash2, UserCheck, Users, Wrench, X, Circle, Contact, LocateFixed, CalendarDays, Rows3, ChevronLeft, ChevronRight, Map } from "lucide-react";
 
 // Pictogrammes de GeMAO (règle 15 : chaque action porte un pictogramme ; règle du propriétaire : pictogrammes expressifs plutôt que gros boutons).
 const ICONES = {
@@ -12,6 +12,7 @@ const ICONES = {
   photo: Image, photoajout: ImagePlus, photos: Images, document: FileText, televerser: Upload, historique: History, piece: Package, info: Info, note: StickyNote,
   personne: User, horloge: Clock, telecharger: Download, ouvrir: ExternalLink, attention: TriangleAlert, arobase: AtSign, cycle: Repeat, chercher: Search, ref: Hash,
   enregistrer: Save, envoyer: Send, bouclier: ShieldCheck, telephone: Smartphone, supprimer: Trash2, modifier: Pencil, affecter: UserCheck, fermer: X,
+  clientele: Contact, cible: LocateFixed, calendrier: CalendarDays, gantt: Rows3, precedent: ChevronLeft, suivant: ChevronRight, carte: Map,
 };
 
 export function Pico({ nom, taille = 18, ...reste }) {

@@ -233,3 +233,44 @@ td .actions { flex-wrap: nowrap; }
 .avis-maj { position: sticky; top: 0; z-index: 45; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px clamp(16px, 3vw, 40px); background: linear-gradient(90deg, var(--encre), var(--encre2)); color: #fff; border-bottom: 3px solid var(--accent); font-size: .88rem; }
 .avis-maj svg { color: var(--accent); } .avis-maj span { flex: 1 1 280px; } .avis-maj .btn { height: 34px; }
 .avis-maj .btn:not(.accent) { background: transparent; color: #fff; border-color: rgba(255, 255, 255, .35); } .avis-maj .btn:not(.accent):hover { background: rgba(255, 255, 255, .12); }
+
+/* ===== Lot 21 : planning (calendrier + Gantt), bulles flottantes ===== */
+.planning { margin-top: 8px; }
+.planning-barre { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.planning-titre { text-transform: capitalize; min-width: 11rem; text-align: center; font-weight: 500; }
+.legende { display: flex; gap: 16px; flex-wrap: wrap; font-size: .78rem; color: var(--doux); margin-bottom: 10px; }
+.legende span { display: inline-flex; align-items: center; gap: 6px; }
+.pt { display: inline-block; width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.ev-plan { background: #12805c; color: #fff; } .ev-iv { background: #2563eb; color: #fff; } .ev-retard { background: #c0392b; color: #fff; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; background: var(--bord); border: 1px solid var(--bord); border-radius: 12px; overflow: hidden; }
+.cal-jour-nom { background: var(--surface); text-align: center; font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--doux); padding: 6px 0; font-weight: 600; }
+.cal-case { background: var(--fond); border: 0; min-height: 92px; padding: 4px; display: flex; flex-direction: column; gap: 2px; text-align: left; cursor: pointer; font: inherit; color: inherit; overflow: hidden; }
+.cal-case:hover { background: var(--surface); } .cal-case.autre { background: var(--surface); color: var(--doux); }
+.cal-case.choisi { outline: 2px solid var(--accent); outline-offset: -2px; } .cal-case.auj .cal-num { background: var(--accent); color: #fff; }
+.cal-num { align-self: flex-start; font-size: .78rem; font-weight: 600; min-width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 999px; }
+.ev { display: block; font-size: .68rem; line-height: 1.3; padding: 1px 6px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-plus { font-size: .68rem; color: var(--doux); padding-left: 4px; }
+.planning-detail { margin-top: 14px; background: var(--surface); border-radius: 12px; padding: 12px 16px; }
+.planning-detail h4 { margin: 0 0 8px; display: flex; align-items: center; gap: 8px; text-transform: capitalize; font-weight: 600; }
+.planning-detail ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.planning-detail li { display: flex; gap: 10px; align-items: flex-start; } .planning-detail li .pt { margin-top: 5px; } .planning-detail small { display: block; color: var(--doux); }
+.gantt { border: 1px solid var(--bord); border-radius: 12px; overflow-x: auto; background: var(--fond); }
+.gantt-ligne { display: grid; grid-template-columns: minmax(170px, 260px) minmax(560px, 1fr); border-bottom: 1px solid var(--bord); }
+.gantt-tete { background: var(--surface); position: sticky; top: 0; z-index: 2; font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--doux); font-weight: 600; }
+.gantt-lib { padding: 8px 10px; font-size: .82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-right: 1px solid var(--bord); position: sticky; left: 0; background: inherit; }
+.gantt-piste { position: relative; min-height: 34px; background-image: linear-gradient(to right, var(--bord) 1px, transparent 1px); background-size: calc(100% / var(--nb) * 7) 100%; }
+.gantt-tick { position: absolute; top: 8px; font-size: .68rem; padding-left: 3px; }
+.gantt-groupe { background: var(--surface2); padding: 5px 10px; font-weight: 600; font-size: .8rem; display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--bord); }
+.gantt-groupe small { color: var(--doux); font-weight: 400; }
+.gantt-barre { position: absolute; top: 8px; height: 18px; border-radius: 5px; min-width: 6px; }
+.gantt-auj { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent); z-index: 1; }
+/* Bulles flottantes : accès rapide aux écrans retirés de la barre du haut (Interventions, Maintenance préventive, WhatsApp) */
+.bulles { position: fixed; right: 16px; bottom: 90px; z-index: 60; display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.bulle { position: relative; width: 52px; height: 52px; border-radius: 50%; border: 0; display: grid; place-items: center; color: #fff; box-shadow: 0 6px 18px rgba(16, 24, 40, .28); cursor: pointer; text-decoration: none; transition: transform .15s; }
+.bulle:hover { transform: scale(1.08); } .bulle:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.bulle.b-iv { background: #0f1419; } .bulle.b-prev { background: #12805c; } .bulle.b-wa { background: #6d3df0; }
+.bulle .etiquette { position: absolute; right: 62px; top: 50%; transform: translateY(-50%); background: var(--encre); color: #fff; font-size: .74rem; padding: 4px 10px; border-radius: 6px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .15s; }
+.bulle:hover .etiquette, .bulle:focus-visible .etiquette { opacity: 1; }
+.bulle .pastille-n { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: #fff; font-size: .7rem; font-weight: 700; display: grid; place-items: center; border: 2px solid var(--fond); }
+@media (max-width: 820px) { .bulles { bottom: 76px; right: 10px; } .bulle { width: 46px; height: 46px; } .bulle .etiquette { display: none; } .cal-case { min-height: 64px; } .ev { font-size: .6rem; } }
+.barre-filtre { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 4px 0 12px; } .barre-filtre select { min-width: 14rem; }
