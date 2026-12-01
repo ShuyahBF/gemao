@@ -19,7 +19,7 @@ class Connexion(BaseModel):
 
 def public(u: dict, client: dict | None = None) -> dict:
     """Utilisateur sans secret (jamais de mot de passe haché)."""
-    return {k: u.get(k) for k in ("id", "nom", "email", "telephone", "role", "client_id")} | {"doit_changer_mdp": bool(u.get("doit_changer_mdp"))} | (
+    return {k: u.get(k) for k in ("id", "nom", "email", "telephone", "role", "client_id")} | {"actif": u.get("actif", True)} | {"doit_changer_mdp": bool(u.get("doit_changer_mdp"))} | (
         {"client": {"id": client["id"], "nom": client["nom"], "code": client["code"], "pays": client.get("pays") or "BF",
                                                   "devise": catalogue_pays.info(client.get("pays"))["symbole"]}} if client else {})
 

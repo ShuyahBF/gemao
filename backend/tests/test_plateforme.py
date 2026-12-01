@@ -302,3 +302,32 @@ def test_modifier_intervention_plan_client_inactiver_et_supprimer(app_client, mo
     assert n.status_code == 201, n.text
     n = n.json()
     assert c.delete(f"/api/clients/{n['id']}", headers=entete(root)).status_code == 204
+
+
+def test_utilisateurs_modifier_inactiver_proteger_dernier_admin(app_client, monde, faux_sawali):
+    """Lot 18 : modification d'un utilisateur, dernier admin protégé, suppression super-admin sans donnée ; WhatsApp sur équipement inactif."""
+    c = app_client
+    h = entete(monde["Beta"]["jeton"]); hr = entete(monde["root"], monde["Beta"]["client"]["id"])
+    u = c.post("/api/utilisateurs", headers=h, json={"nom": "Tech Un", "email": "tech1@beta.bf", "role": "technicien",
+                                                      "mot_de_passe": "motdepasse-ok", "telephone": "22670001234"}).json()
+    r = c.patch(f"/api/utilisateurs/{u['id']}", headers=h, json={"nom": "Tech Deux", "role": "demandeur", "telephone": ""}).json()
+    assert r["nom"] == "Tech Deux" and r["role"] == "demandeur" and r["telephone"] is None and r["actif"] is True
+    assert c.patch(f"/api/utilisateurs/{u['id']}", headers=h, json={"email": "admin@beta.bf"}).status_code == 409
+    assert c.patch(f"/api/utilisateurs/{u['id']}", headers=h, json={"actif": False}).json()["actif"] is False
+    assert c.patch(f"/api/utilisateurs/{u['id']}", headers=h, json={"actif": True}).json()["actif"] is True
+    admin = next(x for x in c.get("/api/utilisateurs", headers=h).json() if x["role"] == "admin")
+    assert c.patch(f"/api/utilisateurs/{admin['id']}", headers=h, json={"role": "technicien"}).status_code == 400   # son propre rôle
+    assert c.delete(f"/api/utilisateurs/{admin['id']}/definitif", headers=h).status_code == 403
+    assert c.delete(f"/api/utilisateurs/{admin['id']}/definitif", headers=hr).status_code == 409                  # dernier admin
+    assert c.delete(f"/api/utilisateurs/{u['id']}/definitif", headers=hr).status_code == 204                     # sans donnée
+    # WhatsApp (par le webhook signé) : PANNE sur équipement inactif = réponse claire ; description trop courte = pas d'erreur
+    z = monde["Beta"]
+    c.post("/api/equipements", json={"code": "WA-INA", "nom": "Inactif"}, headers=h)
+    c.post("/api/equipements", json={"code": "WA-OK", "nom": "Actif"}, headers=h)
+    e = next(x for x in c.get("/api/equipements", headers=h).json() if x["code"] == "WA-INA")
+    c.patch(f"/api/equipements/{e['id']}", json={"actif": False}, headers=h)
+    for mid, texte, attendu in (("l18-1", "PANNE WA-INA fuite", "inactif"), ("l18-2", "PANNE WA-OK x", "OT-")):
+        corps = reponse(mid, "+22670000002", texte)
+        faux_sawali.clear()
+        assert c.post("/api/webhooks/sawali", content=corps, headers=signer_webhook(z["cle"], z["client"]["emetteur"], corps)).status_code == 200
+        assert attendu in json.loads(attendre(faux_sawali)[-1]["corps"])["message"]

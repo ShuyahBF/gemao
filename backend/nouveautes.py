@@ -3,6 +3,9 @@
 RUBRIQUES = ("Version Et Nouveautés", "WhatsApp Et Clés HMAC", "Connexion Sécurisée", "Pays Et Devises", "Performances")
 
 NOUVEAUTES = [
+    {"lot": "18", "titre": "Utilisateurs modifiables, WhatsApp fiabilisé",
+     "description": "Un utilisateur se modifie (nom, e-mail, téléphone, rôle) et s'inactive ou se réactive ; le dernier administrateur est protégé. Une PANNE WhatsApp sur équipement inactif ou à description très courte reçoit une réponse claire.",
+     "date": "2026-12-01", "rubrique": "Version Et Nouveautés"},
     {"lot": "17", "titre": "Modifier partout, inactiver, supprimer",
      "description": "Interventions, plans préventifs et clients se modifient ; équipements, pièces et plans s'inactivent ; seule la suppression d'un élément sans donnée est possible, réservée au super-administrateur.",
      "date": "2026-11-30", "rubrique": "Version Et Nouveautés"},
